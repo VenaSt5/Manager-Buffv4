@@ -392,15 +392,15 @@ async function applyBuff(rowId, percent, delta) {
         let logMsg = "";
         if (currentWho) {
             if (delta > 0) {
-                logMsg = `${row.player_name} получил(а) ${percent}% от ${currentWho}`;
+                logMsg = `${row.player_name} получил(а) ${percent}% от ${currentWho} (${row.type})`;
             } else {
-                logMsg = `${row.player_name} потерял(а) ${percent}% от ${currentWho}`;
+                logMsg = `${row.player_name} потерял(а) ${percent}% от ${currentWho} (${row.type})`;
             }
         } else {
             if (delta > 0) {
-                logMsg = `${row.player_name} получил(а) ${percent}%`;
+                logMsg = `${row.player_name} получил(а) ${percent}% (${row.type})`;
             } else {
-                logMsg = `${row.player_name} потерял(а) ${percent}%`;
+                logMsg = `${row.player_name} потерял(а) ${percent}% (${row.type})`;
             }
         }
         
