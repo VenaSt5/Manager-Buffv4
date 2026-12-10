@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Менеджер Бафов</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <!-- Firebase App (основной SDK) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <!-- Firebase Firestore (база данных) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌸 Управление Бафами 🌸</h1>
+        </header>
+
+        <!-- Навигация -->
+        <nav class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('manager')">Менеджер</button>
+            <button class="tab-btn" onclick="switchTab('stats')">Статистика</button>
+        </nav>
+
+        <!-- Вкладка 1: Менеджер -->
+        <main id="tab-manager" class="tab-content active">
+            <section class="card add-section">
+                <form id="add-form" onsubmit="return false;">
+                    <div class="input-group custom-select-wrapper">
+                        <label>Игрок</label>
+                        <input type="text" id="player-search" placeholder="Выберите или введите имя..." autocomplete="off" required>
+                        <div id="player-dropdown" class="dropdown-list"></div>
+                        <input type="hidden" id="selected-player-value">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label>Тип</label>
+                        <div class="radio-group">
+                            <label class="radio-btn">
+                                <input type="radio" name="add-type" value="Стройка" checked>
+                                <span>Стройка</span>
+                            </label>
+                            <label class="radio-btn">
+                                <input type="radio" name="add-type" value="Исследование">
+                                <span>Исследование</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label>Дата</label>
+                        <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 5px;">
+                            <label class="radio-btn" style="font-size: 0.8rem;">
+                                <input type="radio" name="time-mode" value="now" checked onchange="toggleTimeInput()">
+                                <span>Сейчас</span>
+                            </label>
+                            <label class="radio-btn" style="font-size: 0.8rem;">
+                                <input type="radio" name="time-mode" value="manual" onchange="toggleTimeInput()">
+                                <span>Вручную</span>
+                            </label>
+                        </div>
+                        <div id="manual-time-block" style="display: none; gap: 5px;">
+                            <input type="date" id="add-date" style="flex:1;">
+                            <input type="time" id="add-time" style="flex:1;" value="00:00">
+                        </div>
+                    </div>
+
+                    <!-- ВОТ ЭТОГО ПОЛЯ НЕ ХВАТАЛО -->
+                    <div class="input-group">
+                        <label>Количество дней</label>
+                        <input type="number" id="add-days" placeholder="Введите количество дней..." required>
+                    </div>
+                    <!-- ---------------------------------- -->
+
+                    <button type="submit" class="primary-btn">Добавить</button>
+                </form>
+            </section>
+
+            <!-- Объединенная панель: Фильтр + Копирование -->
+            <div class="control-bar">
+                <div class="filter-group-left">
+                    <span>Показать:</span>
+                    <div class="radio-group filter-group">
+                        <label class="radio-btn">
+                            <input type="radio" name="filter-type" value="Все" checked>
+                            <span>Все</span>
+                        </label>
+                        <label class="radio-btn">
+                            <input type="radio" name="filter-type" value="Стройка">
+                            <span>Стройка</span>
+                        </label>
+                        <label class="radio-btn">
+                            <input type="radio" name="filter-type" value="Исследования">
+                            <span>Исследования</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="copy-group-right">
+                    <button class="copy-btn" onclick="copyQueue('Стройка')">Список Стройки</button>
+                    <button class="copy-btn" onclick="copyQueue('Исследование')">Список Исследований</button>
+                </div>
+            </div>
+
+            <!-- Очередь -->
+            <div id="queue-container">
+                <div id="queue-stroyka" class="queue-section">
+                    <h2>Стройка</h2>
+                    <div class="divider">- 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 -</div>
+                    <div class="queue-list"></div>
+                </div>
+                
+                <div id="queue-issledovanie" class="queue-section">
+                    <h2>Исследования</h2>
+                    <div class="divider">- 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 -</div>
+                    <div class="queue-list"></div>
+                </div>
+            </div>
+
+            <div class="divider" style="margin-top: 25px;">- 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 - 🌸 -</div>
+            <!-- История -->
+            <details class="history-section">
+                <summary>История действий</summary>
+                <div id="history-list" class="history-list">
+                    <p class="empty-text">История пуста.</p>
+                </div>
+            </details>
+        </main>
+
+        <!-- Вкладка 2: Статистика -->
+        <main id="tab-stats" class="tab-content">
+
+            <div class="stats-grid">
+                <!-- Блок 1: Люди в очереди -->
+                <div class="stat-card">
+                    <h3>Сейчас в очереди</h3>
+                    <div class="stat-value" id="stat-total-queue">0</div>
+                    <p>Стройки: <span id="stat-queue-stroyka">0</span> | Исследований: <span id="stat-queue-issled">0</span></p>
+                </div>
+
+                <!-- Блок 2: Статус очереди -->
+                <div class="stat-card">
+                    <h3>Статус задач</h3>
+                    <ul class="status-list">
+                        <li><span class="badge status-Вработе">В работе</span> <span id="stat-status-work">0</span></li>
+                        <li><span class="badge status-Ускорено">Ускорено</span> <span id="stat-status-buff">0</span></li>
+                        <li><span class="badge status-Закончено">Закончено</span> <span id="stat-status-done">0</span></li>
+                    </ul>
+                </div>
+
+                <!-- Блок 3: Общая активность -->
+                <div class="stat-card">
+                    <h3>Общая активность</h3>
+                    <p>Всего записей в истории: <strong id="stat-total-history">0</strong></p>
+                    <p>Скинуто бафов: <strong id="stat-total-buffs">0</strong></p>
+                </div>
+            </div>
+
+            <!-- Блок 4: Топ получателей -->
+            <div class="card">
+                <h3>Топ по количеству записей</h3>
+                <ol id="top-recipients-list" class="top-list">
+                    <li>Загрузка...</li>
+                </ol>
+            </div>
+        </main>
+
+        <!-- Подвал сайта -->
+        <footer class="site-footer">
+            <img src="favicon.png" alt="icon" class="footer-icon">
+            Tiles Survive 🌸 Buff Manager 🌸 2026
+        </footer>
+
+    </div>
+    
+    <script>
+        function toggleTimeInput() {
+            const mode = document.querySelector('input[name="time-mode"]:checked').value;
+            const block = document.getElementById('manual-time-block');
+            block.style.display = mode === 'manual' ? 'flex' : 'none';
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLpMjuWDMO-VkBKiUgzDpzusLWSNmJ0vs",
+            authDomain: "buff-manager.firebaseapp.com",
+            projectId: "buff-manager",
+            storageBucket: "buff-manager.firebasestorage.app",
+            messagingSenderId: "790822817334",
+            appId: "1:790822817334:web:31532a3edec01347919297"
+        };
+        
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        
+        // Создаем глобальную переменную db
+        const db = firebase.firestore();
+
+    </script>
+    <script src="app.js"></script>
+</body>
+</html>
