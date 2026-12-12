@@ -871,33 +871,41 @@ window.loadAlliance = async function() {
         }
 
         data.forEach(row => {
-            const tr = document.createElement('tr');
+            const tr = document.createElement('tr'); // <--- ВАЖНО: создаем строку
+            
             if (mode === 'active') {
+                // Безопасно получаем имя (если его нет, ставим прочерк)
+                const safeName = row.name || 'Без имени';
+                
                 tr.innerHTML = `
-                    <td><strong>${row.name}</strong></td>
+                    <td><strong>${safeName}</strong></td>
                     <td><span class="badge status-Вработе">${row.position || '-'}</span></td>
                     <td>${row.electro_level || '-'}</td>
                     <td>${row.special_forces || 0}%</td>
                     <td>${row.buffs_usage || '-'}</td>
                     <td class="table-actions">
                         <button onclick="openEditModal('${row.id}', 'alliance')">✏️</button>
-                        <button onclick="deleteAllianceMember('${row.id}', 'alliance', '${row.name.replace(/'/g, "\\'")}')">🗑️</button>
+                        <button onclick="deleteAllianceMember('${row.id}', 'alliance', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
                     </td>
                 `;
             } else {
+                // Безопасно получаем имя для ушедших
+                const safeName = row.name || 'Без имени';
+                
                 tr.innerHTML = `
-                    <td><strong>${row.name}</strong></td>
+                    <td><strong>${safeName}</strong></td>
                     <td><span class="badge status-Ускорено">${row.position || 'R0'}</span></td>
                     <td>${row.electro_level || '-'}</td>
                     <td>${row.departure_info || '-'}</td>
                     <td class="table-actions">
                         <button onclick="openEditModal('${row.id}', 'departed')">✏️</button>
-                        <button onclick="deleteAllianceMember('${row.id}', 'departed', '${row.name.replace(/'/g, "\\'")}')">🗑️</button>
+                        <button onclick="deleteAllianceMember('${row.id}', 'departed', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
                     </td>
                 `;
             }
             tbody.appendChild(tr);
         });
+
     } catch (error) {
         console.error("Ошибка загрузки:", error);
         tbody.innerHTML = `<tr><td colspan="6" style="color:red;">Ошибка: ${error.message}</td></tr>`;
