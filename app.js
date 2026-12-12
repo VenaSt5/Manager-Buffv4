@@ -846,8 +846,12 @@ window.loadAlliance = async function() {
         const snapshot = await db.collection(collectionName).get();
         data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-        // Сортируем по sort_order (если есть) или по имени
-        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        // Сортируем по sort_order, если он есть. Если нет - оставляем как есть.
+        data.sort((a, b) => {
+            const orderA = a.sort_order || 0;
+            const orderB = b.sort_order || 0;
+            return orderA - orderB;
+        });
 
         if (mode === 'active') {
             thead.innerHTML = `<tr><th>Ник</th><th>Позиция</th><th>Электро</th><th>Спец. отряд (%)</th><th>Использование бафов</th><th>Действия</th></tr>`;
