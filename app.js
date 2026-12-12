@@ -1097,7 +1097,7 @@ window.moveRow = async function(id, collectionName, direction) {
         const snapshot = await db.collection(collectionName).get();
         let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         
-        // 2. Сортируем, чтобы точно знать текущий порядок
+        // 2. Сортируем по sort_order, чтобы точно знать текущий порядок
         data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
         // 3. Ищем индекс текущего элемента
@@ -1108,18 +1108,26 @@ window.moveRow = async function(id, collectionName, direction) {
         const swapIndex = currentIndex + direction;
         if (swapIndex < 0 || swapIndex >= data.length) return; // Если уперлись в край
 
-        const current = data[currentIndex];
-        const target = data[swapIndex];
+        // Меняем элементы в массиве местами
+        const temp = data[currentIndex];
+        data[currentIndex] = data[swapIndex];
+        data[swapIndex] = temp;
 
-        // 5. Меняем их sort_order
-        const currentOrder = current.sort_order || currentIndex + 1;
-        const targetOrder = target.sort_order || swapIndex + 1;
+        // 5. Перезаписываем sort_order для ВСЕХ элементов (1, 2, 3...)
+        // Это гарантирует, что не будет дыр или одинаковых номеров
+        const updates = [];
+        data.forEach((row, index) => {
+            updates.push(
+                db.collection(collectionName).doc(row.id).update({
+                    sort_order: index + 1
+                })
+            );
+        });
 
-        await db.collection(collectionName).doc(current.id).update({ sort_order: targetOrder });
-        await db.collection(collectionName).doc(target.id).update({ sort_order: currentOrder });
-
+        await Promise.all(updates);
         loadAlliance(); // Обновляем таблицу
     } catch (error) {
+        console.error("Ошибка перемещения:", error);
         alert("Ошибка: " + error.message);
     }
 };
