@@ -1136,49 +1136,26 @@ window.importPlayersToAlliance = async function() {
     }
 };
 
-window.addDepartedPlayers = async function() {
-    const departedList = [
-        { name: "Фелис", electro_level: "30", departure_info: "Без союза, ушла в PNX, в VIV" },
-        { name: "Nobody Anymore", electro_level: "30", departure_info: "Вернулся в TRK" },
-        { name: "VLADIVOSTOK (saintwhore)", electro_level: "30", departure_info: "Ушел в VIV" },
-        { name: "Selenkastaya (ReinDy)", electro_level: "30", departure_info: "Ушла в VIV" },
-        { name: "Мимо", electro_level: "30", departure_info: "Ушла в 544 штат" },
-        { name: "Alena", electro_level: "26", departure_info: "Отсутствовала 10 дней" },
-        { name: "Даха", electro_level: "29", departure_info: "Редко заходила, ничего не делала толком" },
-        { name: "чингиз", electro_level: "28", departure_info: "Отсутствовал 10 дней" },
-        { name: "4oknutajA", electro_level: "29", departure_info: "Отсутствовала 10 дней" },
-        { name: "Лонкар", electro_level: "27", departure_info: "Отсутствовала 10 дней" },
-        { name: "Феникс", electro_level: "30", departure_info: "Ушел в VIV, в FBF, в TRK, в WLD" },
-        { name: "Survivor.5a340", electro_level: "20", departure_info: "Отсутствовала 10 дней" },
-        { name: "Alfalfa", electro_level: "30", departure_info: "Вернулась в NIP, в DLC" },
-        { name: "Katy08", electro_level: "24", departure_info: "Отсутствовала 10 дней" },
-        { name: "MadMax", electro_level: "25", departure_info: "Отсутствовал 10 дней, в NIP" },
-        { name: "Zaian", electro_level: "28", departure_info: "Отсутствовал 10 дней" },
-        { name: "Niki", electro_level: "Ядерный 1", departure_info: "Ушла в WLD" },
-        { name: "samurai", electro_level: "28", departure_info: "Что-то не понравилось, в DLC" },
-        { name: "BORODA", electro_level: "30", departure_info: "Ушел в WLD" },
-        { name: "Ириска", electro_level: "Ядерный 1", departure_info: "Ушла в TRK" },
-        { name: "love♥", electro_level: "Ядерный 1", departure_info: "Вернулась в WLD" }
-    ];
-
-    if (!confirm(`Добавить ${departedList.length} ушедших игроков?`)) return;
+window.fixDepartedOrder = async function() {
+    if (!confirm("Пронумеровать всех ушедших по порядку?")) return;
 
     try {
+        const snapshot = await db.collection('departed').get();
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // Сортируем их по алфавиту (или по ID), чтобы задать хоть какой-то начальный порядок
+        data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
         let count = 0;
-        for (let p of departedList) {
-            // Проверяем, нет ли уже такого игрока (чтобы не дублировать при повторном нажатии)
-            const check = await db.collection('departed').where('name', '==', p.name).get();
-            if (check.empty) {
-                await db.collection('departed').add({
-                    name: p.name,
-                    position: 'R0',
-                    electro_level: p.electro_level,
-                    departure_info: p.departure_info
-                });
-                count++;
-            }
+        for (let i = 0; i < data.length; i++) {
+            const row = data[i];
+            // Присваиваем sort_order от 1 до N
+            await db.collection('departed').doc(row.id).update({
+                sort_order: i + 1
+            });
+            count++;
         }
-        alert(`Успешно добавлено ${count} игроков!`);
+        alert(`Пронумеровано ${count} игроков!`);
         loadAlliance();
     } catch (error) {
         alert("Ошибка: " + error.message);
