@@ -1077,6 +1077,57 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+window.importPlayersToAlliance = async function() {
+    if (!confirm("Перенести всех игроков из справочника в таблицу союзников?")) return;
+    
+    try {
+        // 1. Берем всех игроков
+        const playersSnapshot = await db.collection('players').get();
+        if (playersSnapshot.empty) {
+            alert("В таблице players нет игроков!");
+            return;
+        }
+
+        // 2. Берем уже существующих в alliance, чтобы не дублировать
+        const existingSnapshot = await db.collection('alliance').get();
+        const existingNames = existingSnapshot.docs.map(doc => doc.data().name);
+
+        // 3. Формируем список для добавления
+        let count = 0;
+        const promises = [];
+
+        playersSnapshot.forEach(doc => {
+            const playerName = doc.data().name;
+            if (playerName && !existingNames.includes(playerName)) {
+                count++;
+                // Добавляем в Firestore (Firebase сам сгенерирует ID)
+                promises.push(db.collection('alliance').add({
+                    name: playerName,
+                    position: 'R1', // По умолчанию
+                    electro_level: null,
+                    special_forces: 0,
+                    buffs_usage: 'Знает',
+                    sort_order: count // Сохраняем порядок
+                }));
+            }
+        });
+
+        if (promises.length === 0) {
+            alert("Все игроки уже есть в таблице союзников.");
+            return;
+        }
+
+        // Ждем завершения всех записей
+        await Promise.all(promises);
+        alert(`Успешно перенесено: ${promises.length} игроков!`);
+        loadAlliance(); // Обновляем таблицу
+
+    } catch (error) {
+        console.error("Ошибка импорта:", error);
+        alert("Ошибка: " + error.message);
+    }
+};
+
 init();
 
 setInterval(() => {
