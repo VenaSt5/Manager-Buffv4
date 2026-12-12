@@ -728,3 +728,56 @@ tr:hover {
     margin-top: 20px;
 }
 
+/* Сетка для карточек союзников */
+.alliance-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Стиль карточки союзника (похож на карточку в менеджере) */
+.alliance-card {
+    background: var(--card-bg);
+    padding: 10px 15px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    border: 1px solid var(--color-3);
+    border-left: 4px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    cursor: grab;
+}
+.alliance-card:active { cursor: grabbing; }
+.alliance-card.dragging { opacity: 0.5; }
+.alliance-card.drag-over { border-top: 3px solid var(--accent); }
+
+/* Информация внутри карточки */
+.alliance-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    flex-grow: 1;
+    font-size: 0.85rem;
+    color: var(--color-5);
+}
+.alliance-info strong { font-size: 0.95rem; color: #831843; min-width: 150px; }
+.alliance-info span { color: var(--color-4); }
+
+/* Кнопки действий */
+.alliance-actions {
+    display: flex;
+    gap: 5px;
+}
+.alliance-actions button {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 1rem;
+    opacity: 0.6;
+    transition: 0.2s;
+    padding: 0 4px;
+}
+.alliance-actions button:hover { opacity: 1; }
+

@@ -833,88 +833,77 @@ async function loadStats() {
 
 window.loadAlliance = async function() {
     const mode = document.querySelector('input[name="alliance-mode"]:checked').value;
-    const thead = document.getElementById('alliance-thead');
-    const tbody = document.getElementById('alliance-tbody');
+    const container = document.getElementById('alliance-list');
+    
+    if (!container) return; // Если контейнера нет (например, мы на другой вкладке)
 
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 20px;">Загрузка...</td></tr>';
+    container.innerHTML = '<p class="empty-text" style="text-align:center; padding: 20px;">Загрузка...</p>';
 
     try {
         let data = [];
         const collectionName = (mode === 'active') ? 'alliance' : 'departed';
         
-        // Firestore: получаем все документы из коллекции
         const snapshot = await db.collection(collectionName).get();
         data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-        // Сортируем по sort_order, если он есть. Если нет - оставляем как есть.
-        data.sort((a, b) => {
-            const orderA = a.sort_order || 0;
-            const orderB = b.sort_order || 0;
-            return orderA - orderB;
-        });
-
-        if (mode === 'active') {
-            thead.innerHTML = `<tr><th>Порядок</th><th>Ник</th><th>Позиция</th><th>Электро</th><th>Спец. отряд (%)</th><th>Использование бафов</th><th>Действия</th></tr>`;
-        } else {
-            thead.innerHTML = `<tr><th>Порядок</th><th>Ник</th><th>Позиция</th><th>Электро</th><th>Информация об уходе</th><th>Действия</th></tr>`;
-        }
+        // Сортируем по sort_order
+        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
         const countEl = document.getElementById('alliance-count');
         const countLabel = document.getElementById('alliance-count-label');
         if (countEl) countEl.textContent = data.length;
         if (countLabel) countLabel.textContent = (mode === 'active') ? 'союзников' : 'ушедших';
 
-        tbody.innerHTML = '';
+        container.innerHTML = '';
         if (data.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Нет данных</td></tr>`;
+            container.innerHTML = '<p class="empty-text" style="text-align:center;">Нет данных</p>';
             return;
         }
 
         data.forEach(row => {
-            const tr = document.createElement('tr'); // <--- ВАЖНО: создаем строку
+            const card = document.createElement('div');
+            card.className = 'alliance-card';
+            card.setAttribute('draggable', 'true');
+            
+            const safeName = row.name || 'Без имени';
             
             if (mode === 'active') {
-                // Безопасно получаем имя (если его нет, ставим прочерк)
-                const safeName = row.name || 'Без имени';
-                
-                tr.innerHTML = `
-                    <td><strong>${row.sort_order || '-'}</strong></td>
-                    <td><strong>${safeName}</strong></td>
-                    <td><span class="badge status-Вработе">${row.position || '-'}</span></td>
-                    <td>${row.electro_level || '-'}</td>
-                    <td>${row.special_forces || 0}%</td>
-                    <td>${row.buffs_usage || '-'}</td>
-                    <td class="table-actions">
-                        <button onclick="moveRow('${row.id}', 'alliance', -1)">⬆️</button>
-                        <button onclick="moveRow('${row.id}', 'alliance', 1)">⬇️</button>
+                card.innerHTML = `
+                    <div class="alliance-info">
+                        <strong>${row.sort_order || '-'}. ${safeName}</strong>
+                        <span>Позиция: ${row.position || '-'}</span>
+                        <span>Электро: ${row.electro_level || '-'}</span>
+                        <span>Спец: ${row.special_forces || 0}%</span>
+                        <span>Бафы: ${row.buffs_usage || '-'}</span>
+                    </div>
+                    <div class="alliance-actions">
                         <button onclick="openEditModal('${row.id}', 'alliance')">✏️</button>
                         <button onclick="deleteAllianceMember('${row.id}', 'alliance', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
-                    </td>
+                    </div>
                 `;
             } else {
-                // Безопасно получаем имя для ушедших
-                const safeName = row.name || 'Без имени';
-                
-                tr.innerHTML = `
-                    <td><strong>${row.sort_order || '-'}</strong></td>
-                    <td><strong>${safeName}</strong></td>
-                    <td><span class="badge status-Ускорено">${row.position || 'R0'}</span></td>
-                    <td>${row.electro_level || '-'}</td>
-                    <td>${row.departure_info || '-'}</td>
-                    <td class="table-actions">
-                        <button onclick="moveRow('${row.id}', 'departed', -1)">⬆️</button>
-                        <button onclick="moveRow('${row.id}', 'departed', 1)">⬇️</button>
+                card.innerHTML = `
+                    <div class="alliance-info">
+                        <strong>${row.sort_order || '-'}. ${safeName}</strong>
+                        <span>Позиция: ${row.position || 'R0'}</span>
+                        <span>Электро: ${row.electro_level || '-'}</span>
+                        <span>Уход: ${row.departure_info || '-'}</span>
+                    </div>
+                    <div class="alliance-actions">
                         <button onclick="openEditModal('${row.id}', 'departed')">✏️</button>
                         <button onclick="deleteAllianceMember('${row.id}', 'departed', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
-                    </td>
+                    </div>
                 `;
             }
-            tbody.appendChild(tr);
+            container.appendChild(card);
         });
+
+        // Включаем Drag & Drop для союзников
+        initAllianceDragAndDrop(mode);
 
     } catch (error) {
         console.error("Ошибка загрузки:", error);
-        tbody.innerHTML = `<tr><td colspan="7" style="color:red;">Ошибка: ${error.message}</td></tr>`;
+        container.innerHTML = `<p style="color:red; text-align:center;">Ошибка: ${error.message}</p>`;
     }
 };
 
@@ -1091,72 +1080,79 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-window.moveRow = async function(id, collectionName, direction) {
-    try {
-        // 1. Получаем все данные
-        const snapshot = await db.collection(collectionName).get();
-        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        
-        // 2. Сортируем по sort_order, чтобы точно знать текущий порядок
-        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+function initAllianceDragAndDrop(mode) {
+    const container = document.getElementById('alliance-list');
+    if (!container) return;
 
-        // 3. Ищем индекс текущего элемента
-        const currentIndex = data.findIndex(item => item.id === id);
-        if (currentIndex === -1) return;
+    const cards = container.querySelectorAll('.alliance-card');
+    let draggedCard = null;
 
-        // 4. Меняем местами с соседом
-        const swapIndex = currentIndex + direction;
-        if (swapIndex < 0 || swapIndex >= data.length) return; // Если уперлись в край
-
-        // Меняем элементы в массиве местами
-        const temp = data[currentIndex];
-        data[currentIndex] = data[swapIndex];
-        data[swapIndex] = temp;
-
-        // 5. Перезаписываем sort_order для ВСЕХ элементов (1, 2, 3...)
-        // Это гарантирует, что не будет дыр или одинаковых номеров
-        const updates = [];
-        data.forEach((row, index) => {
-            updates.push(
-                db.collection(collectionName).doc(row.id).update({
-                    sort_order: index + 1
-                })
-            );
+    cards.forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+            draggedCard = card;
+            card.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
         });
 
-        await Promise.all(updates);
-        loadAlliance(); // Обновляем таблицу
-    } catch (error) {
-        console.error("Ошибка перемещения:", error);
-        alert("Ошибка: " + error.message);
-    }
-};
+        card.addEventListener('dragend', () => {
+            card.classList.remove('dragging');
+            cards.forEach(c => c.classList.remove('drag-over'));
+            draggedCard = null;
+        });
 
-window.fixDepartedOrder = async function() {
-    if (!confirm("Пронумеровать всех ушедших по порядку?")) return;
+        card.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (card !== draggedCard) card.classList.add('drag-over');
+        });
 
-    try {
-        const snapshot = await db.collection('departed').get();
-        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        
-        // Сортируем их по алфавиту (или по ID), чтобы задать хоть какой-то начальный порядок
-        data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        card.addEventListener('dragleave', () => {
+            card.classList.remove('drag-over');
+        });
 
-        let count = 0;
-        for (let i = 0; i < data.length; i++) {
-            const row = data[i];
-            // Присваиваем sort_order от 1 до N
-            await db.collection('departed').doc(row.id).update({
-                sort_order: i + 1
-            });
-            count++;
+        card.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            card.classList.remove('drag-over');
+
+            if (draggedCard && draggedCard.parentNode === card.parentNode) {
+                const allCards = Array.from(container.children);
+                const draggedIndex = allCards.indexOf(draggedCard);
+                const targetIndex = allCards.indexOf(card);
+
+                if (draggedIndex < targetIndex) {
+                    container.insertBefore(draggedCard, card.nextSibling);
+                } else {
+                    container.insertBefore(draggedCard, card);
+                }
+
+                // Сохраняем новый порядок
+                const collectionName = (mode === 'active') ? 'alliance' : 'departed';
+                await saveAllianceOrder(collectionName);
+            }
+        });
+    });
+}
+
+async function saveAllianceOrder(collectionName) {
+    const container = document.getElementById('alliance-list');
+    const cards = container.querySelectorAll('.alliance-card');
+    const updates = [];
+
+    cards.forEach((card, index) => {
+        // Достаем ID из кнопки редактирования
+        const editBtn = card.querySelector('.alliance-actions button');
+        if (editBtn) {
+            const match = editBtn.getAttribute('onclick').match(/openEditModal\('(.*?)'/);
+            if (match) {
+                const id = match[1];
+                updates.push(db.collection(collectionName).doc(id).update({ sort_order: index + 1 }));
+            }
         }
-        alert(`Пронумеровано ${count} игроков!`);
-        loadAlliance();
-    } catch (error) {
-        alert("Ошибка: " + error.message);
-    }
-};
+    });
+
+    await Promise.all(updates);
+    loadAlliance(); // Перерисовываем, чтобы обновить номера
+}
 
 init();
 
