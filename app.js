@@ -902,8 +902,8 @@ window.loadAlliance = async function() {
                     <td>${row.electro_level || '-'}</td>
                     <td>${row.departure_info || '-'}</td>
                     <td class="table-actions">
-                        <button onclick="moveRow('${row.id}', 'alliance', -1)">⬆️</button>
-                        <button onclick="moveRow('${row.id}', 'alliance', 1)">⬇️</button>
+                        <button onclick="moveRow('${row.id}', 'departed', -1)">⬆️</button>
+                        <button onclick="moveRow('${row.id}', 'departed', 1)">⬇️</button>
                         <button onclick="openEditModal('${row.id}', 'departed')">✏️</button>
                         <button onclick="deleteAllianceMember('${row.id}', 'departed', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
                     </td>
