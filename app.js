@@ -836,7 +836,7 @@ window.loadAlliance = async function() {
     const thead = document.getElementById('alliance-thead');
     const tbody = document.getElementById('alliance-tbody');
 
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px;">Загрузка...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 20px;">Загрузка...</td></tr>';
 
     try {
         let data = [];
@@ -866,7 +866,7 @@ window.loadAlliance = async function() {
 
         tbody.innerHTML = '';
         if (data.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Нет данных</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Нет данных</td></tr>`;
             return;
         }
 
