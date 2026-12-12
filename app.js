@@ -727,8 +727,16 @@ window.switchTab = function(tabId) {
 
     localStorage.setItem('currentTab', tabId);
 
+    // 4. Запускаем загрузку данных для нужной вкладки
     if (tabId === 'stats') {
-        loadStats(); // Запускаем статистику при переходе
+        loadStats();
+    }
+    if (tabId === 'manager') {
+        // Если нужно, чтобы при возврате обновлялась очередь
+        loadQueue(); 
+    }
+        if (tabId === 'alliance') {
+        loadAlliance(); 
     }
 };
 
@@ -818,6 +826,252 @@ async function loadStats() {
         console.error("Ошибка загрузки статистики:", error);
     }
 }
+
+// ==========================================
+// БЛОК СОЮЗНИКОВ (FIREBASE ВЕРСИЯ)
+// ==========================================
+
+window.loadAlliance = async function() {
+    const mode = document.querySelector('input[name="alliance-mode"]:checked').value;
+    const thead = document.getElementById('alliance-thead');
+    const tbody = document.getElementById('alliance-tbody');
+
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px;">Загрузка...</td></tr>';
+
+    try {
+        let data = [];
+        const collectionName = (mode === 'active') ? 'alliance' : 'departed';
+        
+        // Firestore: получаем все документы из коллекции
+        const snapshot = await db.collection(collectionName).get();
+        data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // Сортируем по sort_order (если есть) или по имени
+        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+
+        if (mode === 'active') {
+            thead.innerHTML = `<tr><th>Ник</th><th>Позиция</th><th>Электро</th><th>Спец. отряд (%)</th><th>Использование бафов</th><th>Действия</th></tr>`;
+        } else {
+            thead.innerHTML = `<tr><th>Ник</th><th>Позиция</th><th>Электро</th><th>Информация об уходе</th><th>Действия</th></tr>`;
+        }
+
+        const countEl = document.getElementById('alliance-count');
+        const countLabel = document.getElementById('alliance-count-label');
+        if (countEl) countEl.textContent = data.length;
+        if (countLabel) countLabel.textContent = (mode === 'active') ? 'союзников' : 'ушедших';
+
+        tbody.innerHTML = '';
+        if (data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Нет данных</td></tr>`;
+            return;
+        }
+
+        data.forEach(row => {
+            const tr = document.createElement('tr');
+            if (mode === 'active') {
+                tr.innerHTML = `
+                    <td><strong>${row.name}</strong></td>
+                    <td><span class="badge status-Вработе">${row.position || '-'}</span></td>
+                    <td>${row.electro_level || '-'}</td>
+                    <td>${row.special_forces || 0}%</td>
+                    <td>${row.buffs_usage || '-'}</td>
+                    <td class="table-actions">
+                        <button onclick="openEditModal('${row.id}', 'alliance')">✏️</button>
+                        <button onclick="deleteAllianceMember('${row.id}', 'alliance', '${row.name.replace(/'/g, "\\'")}')">🗑️</button>
+                    </td>
+                `;
+            } else {
+                tr.innerHTML = `
+                    <td><strong>${row.name}</strong></td>
+                    <td><span class="badge status-Ускорено">${row.position || 'R0'}</span></td>
+                    <td>${row.electro_level || '-'}</td>
+                    <td>${row.departure_info || '-'}</td>
+                    <td class="table-actions">
+                        <button onclick="openEditModal('${row.id}', 'departed')">✏️</button>
+                        <button onclick="deleteAllianceMember('${row.id}', 'departed', '${row.name.replace(/'/g, "\\'")}')">🗑️</button>
+                    </td>
+                `;
+            }
+            tbody.appendChild(tr);
+        });
+    } catch (error) {
+        console.error("Ошибка загрузки:", error);
+        tbody.innerHTML = `<tr><td colspan="6" style="color:red;">Ошибка: ${error.message}</td></tr>`;
+    }
+};
+
+window.openAddModal = function() {
+    const mode = document.querySelector('input[name="alliance-mode"]:checked').value;
+    document.getElementById('modal-id').value = '';
+    document.getElementById('modal-mode').value = mode;
+    document.getElementById('modal-title').textContent = mode === 'active' ? 'Добавить союзника' : 'Добавить ушедшего';
+    document.getElementById('modal-name').value = '';
+    
+    if (mode === 'active') {
+        document.getElementById('active-fields').style.display = 'block';
+        document.getElementById('departed-fields').style.display = 'none';
+        document.getElementById('modal-position').value = 'R1';
+        document.getElementById('modal-electro').value = '';
+        document.getElementById('modal-special').value = '0';
+        document.getElementById('modal-buffs').value = 'Знает';
+    } else {
+        document.getElementById('active-fields').style.display = 'none';
+        document.getElementById('departed-fields').style.display = 'block';
+        document.getElementById('departed-electro').value = '';
+        document.getElementById('departed-info').value = '';
+    }
+    
+    document.getElementById('alliance-modal').classList.add('active');
+};
+
+window.openEditModal = async function(id, table) {
+    try {
+        const doc = await db.collection(table).doc(id).get();
+        if (!doc.exists) { alert("Ошибка загрузки"); return; }
+        const res = doc.data();
+
+        document.getElementById('modal-id').value = id;
+        document.getElementById('modal-mode').value = table;
+        document.getElementById('modal-title').textContent = table === 'alliance' ? 'Редактировать' : 'Редактировать ушедшего';
+        document.getElementById('modal-name').value = res.name || '';
+        
+        if (table === 'alliance') {
+            document.getElementById('active-fields').style.display = 'block';
+            document.getElementById('departed-fields').style.display = 'none';
+            
+            document.getElementById('modal-position').value = res.position || 'R1';
+            document.getElementById('modal-electro').value = res.electro_level || '';
+            document.getElementById('modal-special').value = res.special_forces || 0;
+            document.getElementById('modal-buffs').value = res.buffs_usage || 'Знает';
+        } else {
+            document.getElementById('active-fields').style.display = 'none';
+            document.getElementById('departed-fields').style.display = 'block';
+            
+            document.getElementById('departed-position').value = 'R0';
+            document.getElementById('departed-electro').value = res.electro_level || '';
+            document.getElementById('departed-info').value = res.departure_info || '';
+        }
+
+        document.getElementById('alliance-modal').classList.add('active');
+    } catch (error) {
+        alert("Ошибка: " + error.message);
+    }
+};
+
+window.saveAllianceMember = async function() {
+    const id = document.getElementById('modal-id').value;
+    const mode = document.getElementById('modal-mode').value;
+    const name = document.getElementById('modal-name').value.trim();
+    
+    if (!name) { alert("Введите ник!"); return; }
+
+    try {
+        if (mode === 'departed') {
+            const dataToSave = {
+                name: name, 
+                position: 'R0', 
+                electro_level: document.getElementById('departed-electro').value.trim() || null,
+                departure_info: document.getElementById('departed-info').value.trim() || null
+            };
+            
+            if (id) {
+                await db.collection('departed').doc(id).update(dataToSave);
+            } else {
+                await db.collection('departed').add(dataToSave);
+            }
+        } else {
+            const dataToSave = {
+                name: name, 
+                position: document.getElementById('modal-position').value,
+                electro_level: document.getElementById('modal-electro').value.trim() || null,
+                special_forces: parseInt(document.getElementById('modal-special').value) || 0,
+                buffs_usage: document.getElementById('modal-buffs').value
+            };
+            
+            if (id) {
+                await db.collection('alliance').doc(id).update(dataToSave);
+            } else {
+                // Ищем максимальный sort_order
+                const snapshot = await db.collection('alliance').get();
+                let maxOrder = 0;
+                snapshot.forEach(doc => {
+                    const o = doc.data().sort_order || 0;
+                    if (o > maxOrder) maxOrder = o;
+                });
+                dataToSave.sort_order = maxOrder + 1;
+                await db.collection('alliance').add(dataToSave);
+            }
+        }
+        closeAllianceModal();
+        loadAlliance();
+    } catch (error) {
+        alert("Ошибка: " + error.message);
+    }
+};
+
+window.deleteAllianceMember = async function(id, table, name = '') {
+    if (table === 'alliance') {
+        document.getElementById('departure-id').value = id;
+        document.getElementById('departure-name').textContent = name;
+        document.getElementById('departure-info').value = '';
+        document.getElementById('departure-modal').classList.add('active');
+    } else {
+        document.getElementById('delete-id').value = id;
+        document.getElementById('delete-name').textContent = name;
+        document.getElementById('delete-modal').classList.add('active');
+    }
+};
+
+window.closeAllianceModal = function() { document.getElementById('alliance-modal').classList.remove('active'); };
+window.closeDepartureModal = function() { document.getElementById('departure-modal').classList.remove('active'); };
+window.closeDeleteModal = function() { document.getElementById('delete-modal').classList.remove('active'); };
+
+window.confirmDeparture = async function() {
+    const id = document.getElementById('departure-id').value;
+    const info = document.getElementById('departure-info').value.trim();
+    try {
+        const doc = await db.collection('alliance').doc(id).get();
+        if (!doc.exists) return;
+        const member = doc.data();
+        
+        await db.collection('departed').add({
+            name: member.name,
+            position: 'R0',
+            electro_level: member.electro_level,
+            departure_info: info || null
+        });
+        
+        await db.collection('alliance').doc(id).delete();
+        
+        closeDepartureModal();
+        loadAlliance();
+        showToast("Перенесен в ушедшие");
+    } catch (error) { alert("Ошибка: " + error.message); }
+};
+
+window.confirmDelete = async function() {
+    const id = document.getElementById('delete-id').value;
+    try {
+        await db.collection('departed').doc(id).delete();
+        closeDeleteModal();
+        loadAlliance();
+        showToast("Удален навсегда");
+    } catch (error) { alert("Ошибка: " + error.message); }
+};
+
+// Включаем сохранение по Enter для модального окна союзников
+document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('alliance-modal');
+    if (modal) {
+        modal.addEventListener('keydown', (e) => {
+            // Если нажали Enter и это не кнопка (чтобы не было двойного нажатия)
+            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+                e.preventDefault(); // Отменяем стандартное поведение
+                saveAllianceMember(); // Вызываем функцию сохранения
+            }
+        });
+    }
+});
 
 init();
 

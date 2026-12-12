@@ -21,6 +21,7 @@
         <nav class="tabs-nav">
             <button class="tab-btn active" onclick="switchTab('manager')">Менеджер</button>
             <button class="tab-btn" onclick="switchTab('stats')">Статистика</button>
+            <button class="tab-btn" onclick="switchTab('alliance')">Союзники</button>
         </nav>
 
         <!-- Вкладка 1: Менеджер -->
@@ -166,6 +167,34 @@
             </div>
         </main>
 
+        <!-- Вкладка 3: Союзники -->
+        <main id="tab-alliance" class="tab-content">
+            <div style="margin-bottom: 10px; font-weight: bold; color: var(--color-5);">
+                Всего <span id="alliance-count-label">союзников</span>: <span id="alliance-count">0</span>
+            </div>
+            <div class="alliance-header">
+                <!-- Заголовок "Справочник союзников" мы убрали -->
+                <div class="radio-group" style="margin-bottom: 15px;">
+                    <label class="radio-btn">
+                        <input type="radio" name="alliance-mode" value="active" checked onchange="loadAlliance()">
+                        <span>Действующие</span>
+                    </label>
+                    <label class="radio-btn">
+                        <input type="radio" name="alliance-mode" value="departed" onchange="loadAlliance()">
+                        <span>Ушедшие</span>
+                    </label>
+                </div>
+                <button class="primary-btn" onclick="openAddModal()" style="max-width: 200px;">+ Добавить</button>
+            </div>
+
+            <div class="table-container">
+                <table id="alliance-table">
+                    <thead id="alliance-thead"></thead>
+                    <tbody id="alliance-tbody"></tbody>
+                </table>
+            </div>
+        </main>
+
         <!-- Подвал сайта -->
         <footer class="site-footer">
             <img src="favicon.png" alt="icon" class="footer-icon">
@@ -174,6 +203,95 @@
 
     </div>
     
+    <!-- Модальное окно для союзников -->
+    <div id="alliance-modal" class="modal-overlay">
+        <div class="modal-content">
+            <form id="alliance-form" onsubmit="event.preventDefault(); saveAllianceMember();">
+                <h3 id="modal-title">Добавить союзника</h3>
+                <input type="hidden" id="modal-id">
+                <input type="hidden" id="modal-mode">
+                
+                <label>Ник</label>
+                <input type="text" id="modal-name" placeholder="Введите ник">
+                
+                <div id="active-fields">
+                    <label>Позиция</label>
+                    <select id="modal-position">
+                        <option value="R5">R5</option>
+                        <option value="R4">R4</option>
+                        <option value="R3">R3</option>
+                        <option value="R2">R2</option>
+                        <option value="R1" selected>R1</option>
+                        <option value="R0">R0</option>
+                    </select>
+                    
+                    <label>Уровень электро</label>
+                    <input type="text" id="modal-electro">
+                    
+                    <label>Спец. отряд (%)</label>
+                    <input type="number" id="modal-special" value="0" min="0" max="100">
+                    
+                    <label>Использование бафов</label>
+                    <select id="modal-buffs">
+                        <option value="Знает">Знает</option>
+                        <option value="Использует">Использует</option>
+                        <option value="Не использует">Не использует</option>
+                        <option value="Боевое здание">Боевое здание</option>
+                        <option value="Не отвечает">Не отвечает</option>
+                        <option value="Редко заходит">Редко заходит</option>
+                    </select>
+                </div>
+
+                <!-- НОВЫЙ БЛОК ДЛЯ УШЕДШИХ -->
+                <div id="departed-fields" style="display: none;">
+                    <label>Позиция</label>
+                    <select id="departed-position">
+                        <option value="R0" selected>R0</option>
+                    </select>
+                    
+                    <label>Уровень электро</label>
+                    <input type="text" id="departed-electro">
+                    
+                    <label>Информация об уходе</label>
+                    <input type="text" id="departed-info" placeholder="Куда ушел и почему">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-cancel" onclick="closeAllianceModal()">Отмена</button>
+                    <button type="submit" class="btn-save">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Модальное окно для ПЕРЕНОСА В УШЕДШИЕ -->
+    <div id="departure-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Ушел из союза</h3>
+            <input type="hidden" id="departure-id">
+            <p style="margin-bottom: 10px;">Игрок <strong id="departure-name"></strong></p>
+            <label>Куда ушел и почему?</label>
+            <input type="text" id="departure-info" placeholder="Например: Ушел в VIV">
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeDepartureModal()">Отмена</button>
+                <button class="btn-save" style="background: #ef4444;" onclick="confirmDeparture()">Перенести</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для УДАЛЕНИЯ НАВСЕГДА -->
+    <div id="delete-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3>Удалить навсегда?</h3>
+            <input type="hidden" id="delete-id">
+            <p style="margin-bottom: 15px;">Удалить <strong id="delete-name"></strong>? Это действие нельзя отменить.</p>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeDeleteModal()">Отмена</button>
+                <button class="btn-save" style="background: #ef4444;" onclick="confirmDelete()">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+
     <script>
         function toggleTimeInput() {
             const mode = document.querySelector('input[name="time-mode"]:checked').value;
