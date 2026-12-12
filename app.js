@@ -854,9 +854,9 @@ window.loadAlliance = async function() {
         });
 
         if (mode === 'active') {
-            thead.innerHTML = `<tr><th>Ник</th><th>Позиция</th><th>Электро</th><th>Спец. отряд (%)</th><th>Использование бафов</th><th>Действия</th></tr>`;
+            thead.innerHTML = `<tr><th>Порядок</th><th>Ник</th><th>Позиция</th><th>Электро</th><th>Спец. отряд (%)</th><th>Использование бафов</th><th>Действия</th></tr>`;
         } else {
-            thead.innerHTML = `<tr><th>Ник</th><th>Позиция</th><th>Электро</th><th>Информация об уходе</th><th>Действия</th></tr>`;
+            thead.innerHTML = `<tr><th>Порядок</th><th>Ник</th><th>Позиция</th><th>Электро</th><th>Информация об уходе</th><th>Действия</th></tr>`;
         }
 
         const countEl = document.getElementById('alliance-count');
@@ -878,12 +878,15 @@ window.loadAlliance = async function() {
                 const safeName = row.name || 'Без имени';
                 
                 tr.innerHTML = `
+                    <td><strong>${row.sort_order || '-'}</strong></td>
                     <td><strong>${safeName}</strong></td>
                     <td><span class="badge status-Вработе">${row.position || '-'}</span></td>
                     <td>${row.electro_level || '-'}</td>
                     <td>${row.special_forces || 0}%</td>
                     <td>${row.buffs_usage || '-'}</td>
                     <td class="table-actions">
+                        <button onclick="moveRow('${row.id}', 'alliance', -1)">⬆️</button>
+                        <button onclick="moveRow('${row.id}', 'alliance', 1)">⬇️</button>
                         <button onclick="openEditModal('${row.id}', 'alliance')">✏️</button>
                         <button onclick="deleteAllianceMember('${row.id}', 'alliance', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
                     </td>
@@ -893,11 +896,14 @@ window.loadAlliance = async function() {
                 const safeName = row.name || 'Без имени';
                 
                 tr.innerHTML = `
+                    <td><strong>${row.sort_order || '-'}</strong></td>
                     <td><strong>${safeName}</strong></td>
                     <td><span class="badge status-Ускорено">${row.position || 'R0'}</span></td>
                     <td>${row.electro_level || '-'}</td>
                     <td>${row.departure_info || '-'}</td>
                     <td class="table-actions">
+                        <button onclick="moveRow('${row.id}', 'alliance', -1)">⬆️</button>
+                        <button onclick="moveRow('${row.id}', 'alliance', 1)">⬇️</button>
                         <button onclick="openEditModal('${row.id}', 'departed')">✏️</button>
                         <button onclick="deleteAllianceMember('${row.id}', 'departed', '${safeName.replace(/'/g, "\\'")}')">🗑️</button>
                     </td>
@@ -908,7 +914,7 @@ window.loadAlliance = async function() {
 
     } catch (error) {
         console.error("Ошибка загрузки:", error);
-        tbody.innerHTML = `<tr><td colspan="6" style="color:red;">Ошибка: ${error.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="color:red;">Ошибка: ${error.message}</td></tr>`;
     }
 };
 
@@ -1085,53 +1091,35 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-window.importPlayersToAlliance = async function() {
-    if (!confirm("Перенести всех игроков из справочника в таблицу союзников?")) return;
-    
+window.moveRow = async function(id, collectionName, direction) {
     try {
-        // 1. Берем всех игроков
-        const playersSnapshot = await db.collection('players').get();
-        if (playersSnapshot.empty) {
-            alert("В таблице players нет игроков!");
-            return;
-        }
+        // 1. Получаем все данные
+        const snapshot = await db.collection(collectionName).get();
+        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // 2. Сортируем, чтобы точно знать текущий порядок
+        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-        // 2. Берем уже существующих в alliance, чтобы не дублировать
-        const existingSnapshot = await db.collection('alliance').get();
-        const existingNames = existingSnapshot.docs.map(doc => doc.data().name);
+        // 3. Ищем индекс текущего элемента
+        const currentIndex = data.findIndex(item => item.id === id);
+        if (currentIndex === -1) return;
 
-        // 3. Формируем список для добавления
-        let count = 0;
-        const promises = [];
+        // 4. Меняем местами с соседом
+        const swapIndex = currentIndex + direction;
+        if (swapIndex < 0 || swapIndex >= data.length) return; // Если уперлись в край
 
-        playersSnapshot.forEach(doc => {
-            const playerName = doc.data().name;
-            if (playerName && !existingNames.includes(playerName)) {
-                count++;
-                // Добавляем в Firestore (Firebase сам сгенерирует ID)
-                promises.push(db.collection('alliance').add({
-                    name: playerName,
-                    position: 'R1', // По умолчанию
-                    electro_level: null,
-                    special_forces: 0,
-                    buffs_usage: 'Знает',
-                    sort_order: count // Сохраняем порядок
-                }));
-            }
-        });
+        const current = data[currentIndex];
+        const target = data[swapIndex];
 
-        if (promises.length === 0) {
-            alert("Все игроки уже есть в таблице союзников.");
-            return;
-        }
+        // 5. Меняем их sort_order
+        const currentOrder = current.sort_order || currentIndex + 1;
+        const targetOrder = target.sort_order || swapIndex + 1;
 
-        // Ждем завершения всех записей
-        await Promise.all(promises);
-        alert(`Успешно перенесено: ${promises.length} игроков!`);
+        await db.collection(collectionName).doc(current.id).update({ sort_order: targetOrder });
+        await db.collection(collectionName).doc(target.id).update({ sort_order: currentOrder });
+
         loadAlliance(); // Обновляем таблицу
-
     } catch (error) {
-        console.error("Ошибка импорта:", error);
         alert("Ошибка: " + error.message);
     }
 };
