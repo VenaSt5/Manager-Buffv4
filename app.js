@@ -832,8 +832,6 @@ async function loadStats() {
 // ==========================================
 
 window.loadAlliance = async function() {
-    // Сохраняем позицию перед загрузкой
-    saveScrollPosition('alliance-list');
     const mode = document.querySelector('input[name="alliance-mode"]:checked').value;
     const container = document.getElementById('alliance-list');
     
@@ -902,9 +900,6 @@ window.loadAlliance = async function() {
 
         // Включаем Drag & Drop для союзников
         initAllianceDragAndDrop(mode);
-        
-        // Восстанавливаем позицию после отрисовки
-        restoreScrollPosition('alliance-list');
 
     } catch (error) {
         console.error("Ошибка загрузки:", error);
@@ -1151,29 +1146,22 @@ async function saveAllianceOrder(collectionName) {
             if (match) {
                 const id = match[1];
                 updates.push(db.collection(collectionName).doc(id).update({ sort_order: index + 1 }));
+                
+                // Обновляем номер прямо в карточке (первый элемент <strong>)
+                const orderSpan = card.querySelector('.alliance-info strong');
+                if (orderSpan) {
+                    // Берем имя (все, что после точки и пробела)
+                    const name = orderSpan.textContent.split('. ')[1] || '';
+                    orderSpan.textContent = `${index + 1}. ${name}`;
+                }
             }
         }
     });
 
     await Promise.all(updates);
-    loadAlliance(); // Перерисовываем, чтобы обновить номера
+    // Убрали loadAlliance() - страница больше не перезагружается
+    showToast("Порядок сохранен");
 }
-
-// Сохраняем позицию скролла
-window.saveScrollPosition = function(containerId) {
-    const container = document.getElementById(containerId);
-    if (container) {
-        sessionStorage.setItem('scroll_' + containerId, window.scrollY);
-    }
-};
-
-// Восстанавливаем позицию скролла
-window.restoreScrollPosition = function(containerId) {
-    const savedY = sessionStorage.getItem('scroll_' + containerId);
-    if (savedY !== null) {
-        window.scrollTo(0, parseInt(savedY));
-    }
-};
 
 init();
 
