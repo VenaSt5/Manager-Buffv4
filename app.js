@@ -1218,17 +1218,17 @@ window.filterAlliance = function() {
     const cards = document.querySelectorAll('.alliance-card');
 
     cards.forEach(card => {
-        // Ищем именно в блоке с ником (первый strong)
+        // Ищем ник (первый strong)
         const nameElement = card.querySelector('.alliance-info strong');
         const cardName = nameElement ? nameElement.textContent.toLowerCase() : '';
         
-        const positionSpan = card.querySelector('.badge');
-        let position = "";
-        if (positionSpan) {
-            position = positionSpan.textContent.trim();
-        }
+        // Ищем позицию в тексте (там написано "Позиция: R3")
+        const infoText = card.textContent;
+        // Регулярное выражение: ищем букву R и цифру от 0 до 5
+        const posMatch = infoText.match(/Позиция:\s*(R[0-5])/);
+        const position = posMatch ? posMatch[1] : '';
 
-        // Проверяем: ник содержит буквы поиска И позиция совпадает с фильтром
+        // Проверяем условия: ник содержит текст поиска И позиция совпадает
         const matchSearch = cardName.includes(searchText);
         const matchPosition = (filterPos === 'all') || (position === filterPos);
 
