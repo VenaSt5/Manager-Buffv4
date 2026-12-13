@@ -1170,24 +1170,24 @@ window.filterAlliance = function() {
     const cards = document.querySelectorAll('.alliance-card');
 
     cards.forEach(card => {
-        // Достаем текст из карточки (ник и позицию)
-        const cardText = card.textContent.toLowerCase();
-        const positionSpan = card.querySelector('.badge'); // Бейдж с позицией
+        // Ищем именно в блоке с ником (первый strong)
+        const nameElement = card.querySelector('.alliance-info strong');
+        const cardName = nameElement ? nameElement.textContent.toLowerCase() : '';
         
+        const positionSpan = card.querySelector('.badge');
         let position = "";
         if (positionSpan) {
             position = positionSpan.textContent.trim();
         }
 
-        // Проверяем условия
-        const matchSearch = cardText.includes(searchText);
+        // Проверяем: ник содержит буквы поиска И позиция совпадает с фильтром
+        const matchSearch = cardName.includes(searchText);
         const matchPosition = (filterPos === 'all') || (position === filterPos);
 
-        // Показываем или скрываем
         if (matchSearch && matchPosition) {
-            card.style.display = 'flex'; // Возвращаем карточку
+            card.style.display = 'flex'; 
         } else {
-            card.style.display = 'none'; // Скрываем
+            card.style.display = 'none'; 
         }
     });
 };

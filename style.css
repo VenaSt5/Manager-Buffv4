@@ -786,7 +786,7 @@ tr:hover {
     display: flex;
     gap: 10px;
     margin-bottom: 15px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap; /* Запрещаем перенос на новую строку */
 }
 
 .alliance-controls input,
@@ -798,12 +798,27 @@ tr:hover {
     background: var(--card-bg);
     color: var(--color-5);
     outline: none;
-    flex-grow: 1;
+    /* Убираем flex-grow: 1, чтобы они не растягивались слишком сильно */
 }
 
-.alliance-controls input:focus,
-.alliance-controls select:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.2);
+/* Поле поиска делаем чуть шире, чем селект */
+.alliance-controls input {
+    flex-grow: 2;
+}
+
+.alliance-controls select {
+    flex-grow: 1;
+    min-width: 140px;
+}
+
+/* На мобильных телефонах разрешаем перенос, чтобы не было слишком тесно */
+@media (max-width: 600px) {
+    .alliance-controls {
+        flex-wrap: wrap;
+    }
+    .alliance-controls input,
+    .alliance-controls select {
+        width: 100%;
+    }
 }
 
