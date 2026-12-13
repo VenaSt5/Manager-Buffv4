@@ -786,11 +786,13 @@ tr:hover {
     display: flex;
     gap: 10px;
     margin-bottom: 15px;
-    flex-wrap: nowrap; /* Запрещаем перенос на новую строку */
+    flex-wrap: nowrap;
+    align-items: center;
 }
 
-.alliance-controls input,
-.alliance-controls select {
+.alliance-controls input {
+    flex-grow: 1; /* Поиск занимает оставшееся место */
+    min-width: 150px;
     padding: 8px 12px;
     border: 1px solid var(--color-3);
     border-radius: 8px;
@@ -798,27 +800,39 @@ tr:hover {
     background: var(--card-bg);
     color: var(--color-5);
     outline: none;
-    /* Убираем flex-grow: 1, чтобы они не растягивались слишком сильно */
-}
-
-/* Поле поиска делаем чуть шире, чем селект */
-.alliance-controls input {
-    flex-grow: 2;
 }
 
 .alliance-controls select {
-    flex-grow: 1;
-    min-width: 140px;
+    flex-grow: 0; /* Селект не растягивается */
+    padding: 8px 12px;
+    border: 1px solid var(--color-3);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: var(--card-bg);
+    color: var(--color-5);
+    outline: none;
 }
 
-/* На мобильных телефонах разрешаем перенос, чтобы не было слишком тесно */
+/* Счетчик */
+#alliance-filter-count {
+    background: var(--color-1);
+    padding: 6px 12px;
+    border-radius: 8px;
+    color: var(--color-5) !important;
+    border: 1px solid var(--color-2);
+}
+
+/* На мобильных телефонах переносим в столбик */
 @media (max-width: 600px) {
     .alliance-controls {
         flex-wrap: wrap;
     }
-    .alliance-controls input,
-    .alliance-controls select {
+    .alliance-controls input {
         width: 100%;
+    }
+    #alliance-filter-count {
+        width: 100%;
+        justify-content: center;
     }
 }
 

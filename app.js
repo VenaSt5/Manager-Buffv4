@@ -1216,28 +1216,31 @@ window.filterAlliance = function() {
     const searchText = document.getElementById('alliance-search').value.toLowerCase();
     const filterPos = document.getElementById('alliance-filter-position').value;
     const cards = document.querySelectorAll('.alliance-card');
+    
+    let visibleCount = 0; // <--- Счетчик
 
     cards.forEach(card => {
-        // Ищем ник (первый strong)
         const nameElement = card.querySelector('.alliance-info strong');
         const cardName = nameElement ? nameElement.textContent.toLowerCase() : '';
         
-        // Ищем позицию в тексте (там написано "Позиция: R3")
         const infoText = card.textContent;
-        // Регулярное выражение: ищем букву R и цифру от 0 до 5
         const posMatch = infoText.match(/Позиция:\s*(R[0-5])/);
         const position = posMatch ? posMatch[1] : '';
 
-        // Проверяем условия: ник содержит текст поиска И позиция совпадает
         const matchSearch = cardName.includes(searchText);
         const matchPosition = (filterPos === 'all') || (position === filterPos);
 
         if (matchSearch && matchPosition) {
             card.style.display = 'flex'; 
+            visibleCount++; // <--- Увеличиваем счетчик
         } else {
             card.style.display = 'none'; 
         }
     });
+
+    // Обновляем текст счетчика
+    const countEl = document.getElementById('alliance-filter-count');
+    if (countEl) countEl.textContent = `Найдено: ${visibleCount}`;
 };
 
 init();
