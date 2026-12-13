@@ -1216,17 +1216,24 @@ async function saveAllianceOrder(collectionName) {
 }
 
 window.filterAlliance = function() {
-    const searchText = document.getElementById('alliance-search').value.toLowerCase();
-    const filterPos = document.getElementById('alliance-filter-position').value;
+    const searchInput = document.getElementById('alliance-search');
+    const filterSelect = document.getElementById('alliance-filter-position');
+    
+    // Если элементов нет, ничего не делаем
+    if (!searchInput || !filterSelect) return;
+
+    const searchText = searchInput.value.toLowerCase();
+    const filterPos = filterSelect.value;
     const cards = document.querySelectorAll('.alliance-card');
     
-    let visibleCount = 0; // <--- Счетчик
+    let visibleCount = 0;
 
     cards.forEach(card => {
         const nameElement = card.querySelector('.alliance-info strong');
         const cardName = nameElement ? nameElement.textContent.toLowerCase() : '';
         
-        const infoText = card.textContent;
+        // Безопасно ищем позицию
+        const infoText = card.textContent || '';
         const posMatch = infoText.match(/Позиция:\s*(R[0-5])/);
         const position = posMatch ? posMatch[1] : '';
 
@@ -1235,13 +1242,12 @@ window.filterAlliance = function() {
 
         if (matchSearch && matchPosition) {
             card.style.display = 'flex'; 
-            visibleCount++; // <--- Увеличиваем счетчик
+            visibleCount++;
         } else {
             card.style.display = 'none'; 
         }
     });
 
-    // Обновляем текст счетчика
     const countEl = document.getElementById('alliance-filter-count');
     if (countEl) countEl.textContent = `Найдено: ${visibleCount}`;
 };
