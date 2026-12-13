@@ -900,6 +900,7 @@ window.loadAlliance = async function() {
 
         // Включаем Drag & Drop для союзников
         initAllianceDragAndDrop(mode);
+        filterAlliance();
 
     } catch (error) {
         console.error("Ошибка загрузки:", error);
@@ -1162,6 +1163,34 @@ async function saveAllianceOrder(collectionName) {
     // Убрали loadAlliance() - страница больше не перезагружается
     showToast("Порядок сохранен");
 }
+
+window.filterAlliance = function() {
+    const searchText = document.getElementById('alliance-search').value.toLowerCase();
+    const filterPos = document.getElementById('alliance-filter-position').value;
+    const cards = document.querySelectorAll('.alliance-card');
+
+    cards.forEach(card => {
+        // Достаем текст из карточки (ник и позицию)
+        const cardText = card.textContent.toLowerCase();
+        const positionSpan = card.querySelector('.badge'); // Бейдж с позицией
+        
+        let position = "";
+        if (positionSpan) {
+            position = positionSpan.textContent.trim();
+        }
+
+        // Проверяем условия
+        const matchSearch = cardText.includes(searchText);
+        const matchPosition = (filterPos === 'all') || (position === filterPos);
+
+        // Показываем или скрываем
+        if (matchSearch && matchPosition) {
+            card.style.display = 'flex'; // Возвращаем карточку
+        } else {
+            card.style.display = 'none'; // Скрываем
+        }
+    });
+};
 
 init();
 

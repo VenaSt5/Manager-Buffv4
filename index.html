@@ -187,8 +187,23 @@
                 <button class="primary-btn" onclick="openAddModal()" style="max-width: 200px;">+ Добавить</button>
             </div>
 
+            <!-- Поиск и Фильтр -->
+            <div class="alliance-controls">
+                <input type="text" id="alliance-search" placeholder="Поиск по нику..." oninput="filterAlliance()">
+                
+                <select id="alliance-filter-position" onchange="filterAlliance()">
+                    <option value="all">Все позиции</option>
+                    <option value="R5">R5</option>
+                    <option value="R4">R4</option>
+                    <option value="R3">R3</option>
+                    <option value="R2">R2</option>
+                    <option value="R1">R1</option>
+                    <option value="R0">R0</option>
+                </select>
+            </div>
+
             <div id="alliance-list" class="alliance-grid">
-                <!-- Сюда будут загружаться карточки -->
+                <!-- Сюда загружаются карточки -->
             </div>
         </main>
 

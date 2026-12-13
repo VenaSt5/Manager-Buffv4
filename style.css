@@ -781,3 +781,29 @@ tr:hover {
 }
 .alliance-actions button:hover { opacity: 1; }
 
+/* Панель поиска и фильтра */
+.alliance-controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.alliance-controls input,
+.alliance-controls select {
+    padding: 8px 12px;
+    border: 1px solid var(--color-3);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    background: var(--card-bg);
+    color: var(--color-5);
+    outline: none;
+    flex-grow: 1;
+}
+
+.alliance-controls input:focus,
+.alliance-controls select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.2);
+}
+
