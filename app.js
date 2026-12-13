@@ -974,9 +974,12 @@ window.saveAllianceMember = async function() {
     
     if (!name) { alert("Введите ник!"); return; }
 
+    // ОБЪЯВЛЯЕМ ПЕРЕМЕННУЮ ЗДЕСЬ, ЧТОБЫ ОНА БЫЛА ВИДНА ВЕЗДЕ
+    let dataToSave = {};
+
     try {
         if (mode === 'departed') {
-            const dataToSave = {
+            dataToSave = {
                 name: name, 
                 position: 'R0', 
                 electro_level: document.getElementById('departed-electro').value.trim() || null,
@@ -986,14 +989,13 @@ window.saveAllianceMember = async function() {
             if (id) {
                 await db.collection('departed').doc(id).update(dataToSave);
             } else {
-                // Если добавляем нового, нужно перерисовать (чтобы он появился в конце)
                 await db.collection('departed').add(dataToSave);
                 loadAlliance(); 
                 closeAllianceModal();
                 return;
             }
         } else {
-            const dataToSave = {
+            dataToSave = {
                 name: name, 
                 position: document.getElementById('modal-position').value,
                 electro_level: document.getElementById('modal-electro').value.trim() || null,
@@ -1004,7 +1006,6 @@ window.saveAllianceMember = async function() {
             if (id) {
                 await db.collection('alliance').doc(id).update(dataToSave);
             } else {
-                // Для нового союзника тоже перерисовываем
                 const snapshot = await db.collection('alliance').get();
                 let maxOrder = 0;
                 snapshot.forEach(doc => {
@@ -1019,15 +1020,17 @@ window.saveAllianceMember = async function() {
             }
         }
         
-        // --- ТОЧЕЧНОЕ ОБНОВЛЕНИЕ ДЛЯ РЕДАКТИРОВАНИЯ ---
-        // Если это редактирование существующего, мы просто обновляем текст в нужной карточке
+        // --- ТОЧЕЧНОЕ ОБНОВЛЕНИЕ ---
         if (id) {
             const card = document.querySelector(`.alliance-card[data-id="${id}"]`);
             if (card) {
+                // Берем старый номер из карточки
+                const oldOrder = card.querySelector('strong').textContent.split('.')[0];
+                
                 if (mode === 'alliance') {
                     card.innerHTML = `
                         <div class="alliance-info">
-                            <strong>${dataToSave.sort_order || card.querySelector('strong').textContent.split('.')[0]}. ${name}</strong>
+                            <strong>${dataToSave.sort_order || oldOrder}. ${name}</strong>
                             <span>Позиция: ${dataToSave.position}</span>
                             <span>Электро: ${dataToSave.electro_level || '-'}</span>
                             <span>Спец: ${dataToSave.special_forces}%</span>
@@ -1041,7 +1044,7 @@ window.saveAllianceMember = async function() {
                 } else {
                     card.innerHTML = `
                         <div class="alliance-info">
-                            <strong>${dataToSave.sort_order || card.querySelector('strong').textContent.split('.')[0]}. ${name}</strong>
+                            <strong>${dataToSave.sort_order || oldOrder}. ${name}</strong>
                             <span>Позиция: ${dataToSave.position}</span>
                             <span>Электро: ${dataToSave.electro_level || '-'}</span>
                             <span>Уход: ${dataToSave.departure_info || '-'}</span>
@@ -1061,6 +1064,7 @@ window.saveAllianceMember = async function() {
         alert("Ошибка: " + error.message);
     }
 };
+
 window.deleteAllianceMember = async function(id, table, name = '') {
     if (table === 'alliance') {
         document.getElementById('departure-id').value = id;
