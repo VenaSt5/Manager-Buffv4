@@ -901,7 +901,10 @@ window.loadAlliance = async function() {
 
         // Включаем Drag & Drop для союзников
         initAllianceDragAndDrop(mode);
-        filterAlliance();
+        // Применяем фильтры (только если мы на вкладке союзников)
+        if (document.getElementById('alliance-search')) {
+            filterAlliance();
+        }
 
     } catch (error) {
         console.error("Ошибка загрузки:", error);
