@@ -863,6 +863,7 @@ window.loadAlliance = async function() {
         data.forEach(row => {
             const card = document.createElement('div');
             card.className = 'alliance-card';
+            card.setAttribute('data-id', row.id);
             card.setAttribute('draggable', 'true');
             
             const safeName = row.name || 'Без имени';
@@ -985,7 +986,11 @@ window.saveAllianceMember = async function() {
             if (id) {
                 await db.collection('departed').doc(id).update(dataToSave);
             } else {
+                // Если добавляем нового, нужно перерисовать (чтобы он появился в конце)
                 await db.collection('departed').add(dataToSave);
+                loadAlliance(); 
+                closeAllianceModal();
+                return;
             }
         } else {
             const dataToSave = {
@@ -999,7 +1004,7 @@ window.saveAllianceMember = async function() {
             if (id) {
                 await db.collection('alliance').doc(id).update(dataToSave);
             } else {
-                // Ищем максимальный sort_order
+                // Для нового союзника тоже перерисовываем
                 const snapshot = await db.collection('alliance').get();
                 let maxOrder = 0;
                 snapshot.forEach(doc => {
@@ -1008,15 +1013,54 @@ window.saveAllianceMember = async function() {
                 });
                 dataToSave.sort_order = maxOrder + 1;
                 await db.collection('alliance').add(dataToSave);
+                loadAlliance(); 
+                closeAllianceModal();
+                return;
             }
         }
+        
+        // --- ТОЧЕЧНОЕ ОБНОВЛЕНИЕ ДЛЯ РЕДАКТИРОВАНИЯ ---
+        // Если это редактирование существующего, мы просто обновляем текст в нужной карточке
+        if (id) {
+            const card = document.querySelector(`.alliance-card[data-id="${id}"]`);
+            if (card) {
+                if (mode === 'alliance') {
+                    card.innerHTML = `
+                        <div class="alliance-info">
+                            <strong>${dataToSave.sort_order || card.querySelector('strong').textContent.split('.')[0]}. ${name}</strong>
+                            <span>Позиция: ${dataToSave.position}</span>
+                            <span>Электро: ${dataToSave.electro_level || '-'}</span>
+                            <span>Спец: ${dataToSave.special_forces}%</span>
+                            <span>Бафы: ${dataToSave.buffs_usage}</span>
+                        </div>
+                        <div class="alliance-actions">
+                            <button onclick="openEditModal('${id}', 'alliance')">✏️</button>
+                            <button onclick="deleteAllianceMember('${id}', 'alliance', '${name.replace(/'/g, "\\'")}')">🗑️</button>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="alliance-info">
+                            <strong>${dataToSave.sort_order || card.querySelector('strong').textContent.split('.')[0]}. ${name}</strong>
+                            <span>Позиция: ${dataToSave.position}</span>
+                            <span>Электро: ${dataToSave.electro_level || '-'}</span>
+                            <span>Уход: ${dataToSave.departure_info || '-'}</span>
+                        </div>
+                        <div class="alliance-actions">
+                            <button onclick="openEditModal('${id}', 'departed')">✏️</button>
+                            <button onclick="deleteAllianceMember('${id}', 'departed', '${name.replace(/'/g, "\\'")}')">🗑️</button>
+                        </div>
+                    `;
+                }
+            }
+        }
+
         closeAllianceModal();
-        loadAlliance();
+        showToast("Данные сохранены");
     } catch (error) {
         alert("Ошибка: " + error.message);
     }
 };
-
 window.deleteAllianceMember = async function(id, table, name = '') {
     if (table === 'alliance') {
         document.getElementById('departure-id').value = id;
