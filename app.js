@@ -303,6 +303,18 @@ function createCard(row, num) {
     rem = rem * Math.pow(0.95, b5) * Math.pow(0.90, b10) * Math.pow(0.85, b15);
     rem = Math.round(rem * 100) / 100;
 
+    // --- ПРОВЕРКА ДЛЯ УВЕДОМЛЕНИЯ ---
+    if (rem < 11 && rem > 0) {
+        const key = `${row.player_name}_${row.type}`;
+        const now = Date.now();
+        
+        // Показываем уведомление, если не показывали за последний час
+        if (!notifiedPlayers[key] || (now - notifiedPlayers[key] > 3600000)) {
+            notifiedPlayers[key] = now;
+            showFinishNotification(row.player_name, row.type, rem);
+        }
+    }
+
     let statusText = "В работе";
     let statusClass = "status-Вработе";
     if (rem < 10.99) {
@@ -333,7 +345,7 @@ function createCard(row, num) {
         
         <div class="progress-container">
             <span class="progress-text" id="rem-text-${row.id}">${rem} дн.</span>
-            <progress id="progress-${row.id}" value="${progressVal}" max="100"></progress>
+            <progress id="progress-${row.id}" value="0" max="100" data-target="${progressVal}"></progress>
         </div>
 
         <div class="buff-row">
