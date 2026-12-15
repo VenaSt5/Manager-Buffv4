@@ -836,3 +836,420 @@ tr:hover {
     }
 }
 
+/* --- БЛОК С ВИДЖЕТАМИ --- */
+.top-widgets {
+    position: fixed !important; /* Принудительно фиксируем */
+    top: 15px !important;
+    right: 15px !important;
+    left: auto !important; /* Убираем растягивание влево */
+    width: auto !important; /* Ширина по содержимому */
+    display: inline-flex !important; /* Не растягивается на всю ширину */
+    align-items: center;
+    gap: 10px;
+    background: var(--card-bg);
+    padding: 5px 12px;
+    border-radius: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    border: 1px solid var(--color-3);
+    z-index: 9999 !important; /* Поверх всего */
+}
+
+/* Текст с датой и временем */
+.datetime-text {
+    font-size: 0.85rem;
+    color: var(--color-5);
+    font-weight: 600;
+    white-space: nowrap; /* Чтобы не переносилось на новую строку */
+}
+
+/* Кнопка темы */
+.theme-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2rem;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.5s ease, color 0.5s ease;
+    color: var(--color-5);
+}
+.theme-btn:hover {
+    transform: scale(1.1);
+}
+
+/* Адаптация для телефонов */
+@media (max-width: 600px) {
+    .top-widgets {
+        top: 10px;
+        right: 10px;
+        padding: 3px 8px;
+        gap: 8px;
+    }
+    .datetime-text {
+        font-size: 0.65rem;
+    }
+    .theme-btn {
+        font-size: 0.9rem;
+    }
+}
+
+/* Тёмная тема (Винная/Сливовая) */
+body.dark-mode {
+    /* Фон страницы - очень тёмный сливовый */
+    --bg: #1a1625; 
+    /* Фон карточек и форм - тёмно-фиолетовый */
+    --card-bg: #2c1624; 
+    /* Основной текст - светло-розовый, чтобы читалось */
+    --text: #fce7f3; 
+    
+    /* Цвета для акцентов (кнопки, границы) */
+    --color-1: #3d1c2e; /* Тёмно-розовый фон для плашек */
+    --color-2: #5c2a45; /* Насыщенный винный для кнопок */
+    --color-3: #4a2638; /* Границы */
+    --color-4: #d8a3c0; /* Светло-розовый для второстепенного текста */
+    --color-5: #fce7f3; /* Почти белый для заголовков */
+    --border: #5c2a45;
+}
+
+/* Цвета полей ввода в тёмной теме */
+body.dark-mode input[type="text"], 
+body.dark-mode input[type="date"], 
+body.dark-mode input[type="number"], 
+body.dark-mode input[type="time"],
+body.dark-mode select,
+body.dark-mode .sender-input {
+    background-color: #1a0b14 !important; /* Тёмный фон внутри */
+    color: #fce7f3 !important; /* Светлый текст */
+    border-color: #5c2a45 !important; /* Винная рамка */
+}
+
+/* Кнопки бафов в тёмной теме */
+body.dark-mode .buff-btn-group button {
+    background: #2c1624;
+    color: #fce7f3;
+}
+body.dark-mode .buff-btn-group button:hover {
+    background: #5c2a45;
+}
+
+/* Кнопка "Добавить" */
+body.dark-mode .primary-btn {
+    background: #5c2a45;
+    color: #fce7f3;
+    border-color: #5c2a45;
+}
+body.dark-mode .primary-btn:hover {
+    background: #7a3a5e;
+}
+
+/* Активные радио-кнопки */
+body.dark-mode .radio-btn input[type="radio"]:checked + span {
+    background: #5c2a45;
+    color: #fce7f3;
+    border-color: #5c2a45;
+}
+
+/* Панель управления (фильтры, поиск) */
+body.dark-mode .control-bar,
+body.dark-mode .alliance-controls input,
+body.dark-mode .alliance-controls select,
+body.dark-mode .copy-btn {
+    background-color: #2c1624 !important;
+    color: #fce7f3 !important;
+    border-color: #5c2a45 !important;
+}
+body.dark-mode .copy-btn:hover {
+    background-color: #5c2a45 !important;
+}
+
+/* Статусы */
+body.dark-mode .status-Вработе { 
+    background: linear-gradient(to right, #3d1c2e, #5c2a45) !important; 
+    color: #fce7f3 !important; 
+}
+body.dark-mode .status-Ускорено { 
+    background: linear-gradient(to right, #5c2a45, #8a4269) !important; 
+    color: #fce7f3 !important; 
+}
+body.dark-mode .status-Закончено { 
+    background: linear-gradient(to right, #8a4269, #b85d8e) !important; 
+    color: #ffffff !important; 
+}
+
+/* Прогресс-бар */
+body.dark-mode progress::-webkit-progress-bar {
+    background: #3d1c2e;
+}
+
+/* --- ИСПРАВЛЕНИЕ ЦВЕТОВ ДЛЯ ТЁМНОЙ ТЕМЫ --- */
+
+/* 1. Выпадающие списки (Игроки, "Кто скинул") */
+body.dark-mode .dropdown-list,
+body.dark-mode .sender-dropdown {
+    background-color: #2c1624 !important; /* Тёмный фон */
+    border: 1px solid #5c2a45 !important;
+}
+body.dark-mode .dropdown-item {
+    color: #fce7f3 !important; /* Светлый текст */
+    border-bottom: 1px solid #3d1c2e !important;
+}
+body.dark-mode .dropdown-item:hover {
+    background-color: #5c2a45 !important; /* Винный при наведении */
+}
+
+/* 2. Календарь и время (браузерные виджеты) */
+/* Это заставит браузер использовать тёмную схему для нативных элементов */
+body.dark-mode {
+    color-scheme: dark; 
+}
+
+/* 3. Модальные окна (Добавление/Редактирование союзников) */
+body.dark-mode .modal-content {
+    background-color: #2c1624 !important;
+    color: #fce7f3 !important;
+    border: 1px solid #5c2a45;
+}
+body.dark-mode .modal-content h3 {
+    color: #fce7f3;
+}
+body.dark-mode .modal-content label {
+    color: #d8a3c0;
+}
+body.dark-mode .modal-content input,
+body.dark-mode .modal-content select {
+    background-color: #1a0b14 !important;
+    color: #fce7f3 !important;
+    border: 1px solid #5c2a45 !important;
+}
+
+/* 4. Кнопки в модальных окнах (Отмена) */
+body.dark-mode .btn-cancel {
+    background-color: #3d1c2e !important;
+    color: #fce7f3 !important;
+}
+body.dark-mode .btn-cancel:hover {
+    background-color: #5c2a45 !important;
+}
+
+/* 5. История действий */
+body.dark-mode details.history-section {
+    background-color: #2c1624;
+    border-color: #5c2a45;
+}
+body.dark-mode .history-list p {
+    color: #fce7f3;
+    border-bottom: 1px dashed #5c2a45;
+}
+body.dark-mode details.history-section summary {
+    color: #fce7f3;
+}
+
+/* 6. Таблица союзников (Supabase) */
+body.dark-mode .table-container {
+    background: #2c1624;
+}
+body.dark-mode th {
+    background-color: #3d1c2e !important;
+    color: #fce7f3 !important;
+}
+body.dark-mode td {
+    color: #fce7f3;
+    border-bottom: 1px solid #5c2a45;
+}
+body.dark-mode tr:hover {
+    background-color: #3d1c2e;
+}
+
+/* Неактивные радио-кнопки в тёмной теме */
+body.dark-mode .radio-btn span {
+    background: #2c1624; /* Тёмный фон */
+    color: #d8a3c0;      /* Светло-розовый текст */
+    border: 1px solid #5c2a45;
+}
+
+/* Активные радио-кнопки (уже были, но проверим) */
+body.dark-mode .radio-btn input[type="radio"]:checked + span {
+    background: #5c2a45; 
+    color: #fce7f3;
+    border-color: #5c2a45;
+}
+
+body.dark-mode .clear-btn {
+    background: #3d1c2e !important; /* Тёмно-винный фон */
+    color: #ff6b6b !important;     /* Ярко-красный текст */
+    border: 1px solid #5c2a45 !important;
+}
+
+/* Убираем синюю подсветку при нажатии на мобильных */
+* {
+    -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Дополнительно для кнопок и ссылок, чтобы не было выделения */
+button, a, input, select, .radio-btn, .tab-btn {
+    -webkit-tap-highlight-color: transparent;
+    outline: none;
+}
+
+html, body {
+    overflow-x: visible !important;
+}
+
+/* Контейнер для всех уведомлений */
+.finish-toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column; /* Выстраиваем в столбик */
+    gap: 10px; /* Расстояние между уведомлениями */
+    pointer-events: none;
+}
+
+/* Само уведомление (без position: fixed, теперь оно внутри контейнера) */
+.finish-toast {
+    background: rgba(251, 207, 232, 0.75);
+    color: #831843;
+    padding: 8px 14px;          /* было 12px 20px */
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(236, 72, 153, 0.15);
+    border: 1px solid rgba(236, 72, 153, 0.2);
+    font-size: 0.8rem;          /* было 0.9rem */
+    font-weight: 600;
+    max-width: 280px;           /* было 350px */
+    opacity: 0;
+    transform: translateX(20px);
+    transition: opacity 0.4s, transform 0.4s;
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+
+.finish-toast.show {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+/* Стили для разных статусов (опционально) */
+/*.finish-toast.stroyka {
+/*    background: rgba(251, 207, 232, 0.75); /* Розовый */
+/*}
+.finish-toast.issledovanie {
+    background: rgba(237, 200, 245, 0.75); 
+    color: #831843;
+    border-color: rgba(245, 164, 220, 0.2);
+}*/
+
+/* Плавное появление карточек */
+@keyframes cardAppear {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.player-card {
+    animation: cardAppear 0.35s ease-out;
+}
+
+/* Плавное появление строк таблицы союзников */
+@keyframes rowAppear {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+#alliance-tbody tr {
+    animation: rowAppear 0.25s ease-out;
+}
+
+/* Крестик в поиске */
+#alliance-search {
+    padding-right: 30px !important;
+}
+
+/* --- АНИМАЦИИ --- */
+
+/* 1. Пульсация статуса "Ускорено" */
+@keyframes pulse-buff {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.5);
+    }
+    50% {
+        box-shadow: 0 0 12px 4px rgba(236, 72, 153, 0.4);
+    }
+}
+
+/* Усиленное свечение в тёмной теме */
+body.dark-mode .player-card .status-Ускорено {
+    animation: pulse-buff-dark 2s infinite ease-in-out;
+}
+
+@keyframes pulse-buff-dark {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(255, 105, 180, 0.6);
+    }
+    50% {
+        box-shadow: 0 0 18px 6px rgba(255, 105, 180, 0.8);
+    }
+}
+
+/* Пульсация только в карточках менеджера, но не в статистике */
+.player-card .status-Ускорено {
+    animation: pulse-buff 2s infinite ease-in-out;
+}
+
+/* 2. Плавное заполнение прогресс-бара */
+@keyframes progressFill {
+    from { width: 0%; }
+}
+
+progress::-webkit-progress-value {
+    transition: width 0.8s ease-out;
+}
+progress::-moz-progress-bar {
+    transition: width 0.8s ease-out;
+}
+
+/* 3. Анимация нажатия на кнопки бафов */
+.buff-btn-group button:active {
+    transform: scale(0.92);
+    transition: transform 0.05s;
+}
+
+/* 4. Анимация для кнопок копирования (при нажатии) */
+.copy-btn:active {
+    transform: scale(0.96);
+}
+
+/* 5. Анимация для кнопки темы (лёгкий поворот при нажатии) */
+.theme-btn:active {
+    transform: scale(1.2) rotate(20deg);
+    transition: transform 0.3s ease;
+}
+
+body, .card, .player-card, .top-widgets, .tab-content, .modal-content {
+    transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+}
+
+/* Уведомления на телефоне */
+@media (max-width: 600px) {
+    .finish-toast {
+        font-size: 0.65rem;   /* было 0.75 */
+        padding: 5px 8px;     /* было 8px 12px */
+        max-width: 200px;     /* было 250px */
+        border-radius: 8px;
+    }
+    .finish-toast-container {
+        bottom: 5px;
+        right: 5px;
+        gap: 4px;
+    }
+}
+

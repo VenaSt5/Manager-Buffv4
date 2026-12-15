@@ -12,6 +12,11 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
 </head>
 <body>
+    <!-- Блок с виджетами -->
+    <div id="top-widgets" class="top-widgets">
+        <div id="current-datetime" class="datetime-text">14.12.2026 11:14:07</div>
+        <button id="theme-toggle" class="theme-btn" onclick="toggleTheme()">🌙</button>
+    </div>
     <div class="container">
         <header>
             <h1>🌸 Управление Бафами 🌸</h1>
@@ -220,6 +225,14 @@
 
     </div>
     
+    <script>
+        function toggleTimeInput() {
+            const mode = document.querySelector('input[name="time-mode"]:checked').value;
+            const block = document.getElementById('manual-time-block');
+            block.style.display = mode === 'manual' ? 'flex' : 'none';
+        }
+    </script>
+
     <!-- Модальное окно для союзников -->
     <div id="alliance-modal" class="modal-overlay">
         <div class="modal-content">
@@ -332,6 +345,10 @@
         const db = firebase.firestore();
 
     </script>
+
+    <!-- Библиотека для экспорта в Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

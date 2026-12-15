@@ -4,12 +4,21 @@
 let playersList = [];
 let currentFilter = "Все";
 let editingRowId = null;
+let notifiedPlayers = {}; // Храним, кому уже показали уведомление
+
+function getTodayStr() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 async function init() {
-    switchTab(localStorage.getItem('currentTab') || 'manager')
+     // --- ПРОВЕРКА СОХРАНЕННОЙ ВКЛАДКИ ---
+    const savedTab = localStorage.getItem('currentTab') || 'manager';
+    switchTab(savedTab); // Восстанавливаем вкладку при загрузке
+
     const dateInput = document.getElementById('add-date');
     if (dateInput) {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = getTodayStr();
         dateInput.value = todayStr;
         dateInput.max = todayStr;
     }
@@ -238,6 +247,13 @@ async function loadQueue() {
         if (!hasStroyka) listStroyka.innerHTML = '<p class="empty-text">Нет активных строек.</p>';
         if (!hasIssledovanie) listIssledovanie.innerHTML = '<p class="empty-text">Нет активных исследований.</p>';
         
+        setTimeout(() => {
+            document.querySelectorAll('progress[data-target]').forEach(bar => {
+                const target = bar.getAttribute('data-target');
+                if (target) bar.value = parseFloat(target);
+            });
+        }, 100);
+        
         initDragAndDrop();
     } catch (error) {
         console.error("Ошибка загрузки очереди:", error);
@@ -248,6 +264,7 @@ function createCard(row, num) {
     const div = document.createElement('div');
     div.className = 'player-card';
     div.setAttribute('draggable', 'true');
+    div.setAttribute('data-id', row.id);
 
     if (editingRowId === row.id) {
         const todayStr = new Date().toISOString().split('T')[0];
@@ -302,9 +319,11 @@ function createCard(row, num) {
     div.innerHTML = `
         <div class="player-header">
             <div class="player-info-group">
-                <h3><span class="queue-number">${num}</span> ${row.player_name}</h3>
+                <h3 onclick="copyNick('${row.player_name.replace(/'/g, "\\'")}')" style="cursor: pointer;" title="Нажмите, чтобы скопировать ник">
+                    <span class="queue-number">${num}</span> ${row.player_name}
+                </h3>
                 <p>${row.start_date.split('-').reverse().join('.')} | <strong>${row.total_days} дн.</strong></p>
-                <span class="status-badge ${statusClass}">${statusText}</span>
+                <span class="status-badge ${statusClass}" id="status-${row.id}">${statusText}</span>
             </div>
             <div>
                 <button class="action-btn" onclick="startEdit('${row.id}')" title="Редактировать">✏️</button>
@@ -313,8 +332,8 @@ function createCard(row, num) {
         </div>
         
         <div class="progress-container">
-            <span class="progress-text">${rem} дн.</span>
-            <progress value="${progressVal}" max="100"></progress>
+            <span class="progress-text" id="rem-text-${row.id}">${rem} дн.</span>
+            <progress id="progress-${row.id}" value="${progressVal}" max="100"></progress>
         </div>
 
         <div class="buff-row">
@@ -337,10 +356,75 @@ function createCard(row, num) {
 function createBuffGroup(percent, count, rowId) {
     return `
         <div class="buff-btn-group">
-            <button onclick="applyBuff('${rowId}', '${percent}', 1)">${percent}% - ${count}</button>
+            <button id="buff-${percent}-${rowId}" onclick="applyBuff('${rowId}', '${percent}', 1)">${percent}% - ${count}</button>
             <button class="minus" onclick="applyBuff('${rowId}', '${percent}', -1)">-</button>
         </div>
     `;
+}
+
+// Применение бафа (Firebase версия)
+async function updateCardStats(rowId) {
+    try {
+        const doc = await db.collection('queue').doc(rowId).get();
+        if (!doc.exists) return;
+        const row = doc.data();
+
+        const card = document.querySelector(`.player-card[data-id="${rowId}"]`);
+        if (!card) return;
+
+        const startDateTimeStr = `${row.start_date}T${row.start_time || '00:00:00'}`;
+        const startDate = new Date(startDateTimeStr);
+        const today = new Date();
+        let diffMs = today - startDate;
+        if (diffMs < 0) diffMs = 0;
+        let passedDays = diffMs / (1000 * 60 * 60 * 24);
+
+        const b5 = row.buff_5 || 0;
+        const b10 = row.buff_10 || 0;
+        const b15 = row.buff_15 || 0;
+
+        let rem = Math.max(0, row.total_days - passedDays);
+        rem = rem * Math.pow(0.95, b5) * Math.pow(0.90, b10) * Math.pow(0.85, b15);
+        rem = Math.round(rem * 100) / 100;
+
+        let statusText = "В работе";
+        let statusClass = "status-Вработе";
+        if (rem < 10.99) {
+            statusText = "Закончено";
+            statusClass = "status-Закончено";
+        } else if (b5 > 0 || b10 > 0 || b15 > 0) {
+            statusText = "Ускорено";
+            statusClass = "status-Ускорено";
+        }
+
+        const progressVal = Math.max(0, Math.min(100, (rem / row.total_days) * 100));
+
+        const remTextEl = card.querySelector(`#rem-text-${rowId}`);
+        const progressEl = card.querySelector(`#progress-${rowId}`);
+        const statusEl = card.querySelector(`#status-${rowId}`);
+
+        if (remTextEl) remTextEl.textContent = `${rem} дн.`;
+        if (progressEl) progressEl.value = progressVal;
+        if (statusEl) {
+            statusEl.textContent = statusText;
+            statusEl.className = `status-badge ${statusClass}`;
+        }
+
+        const buff5El = card.querySelector(`#buff-5-${rowId}`);
+        const buff10El = card.querySelector(`#buff-10-${rowId}`);
+        const buff15El = card.querySelector(`#buff-15-${rowId}`);
+        if (buff5El) buff5El.textContent = `5% - ${b5}`;
+        if (buff10El) buff10El.textContent = `10% - ${b10}`;
+        if (buff15El) buff15El.textContent = `15% - ${b15}`;
+
+        const senderInput = card.querySelector(`#sender-search-${rowId}`);
+        if (senderInput) {
+            const currentWho = row.sender_5 || row.sender_10 || row.sender_15 || "";
+            if (document.activeElement !== senderInput) {
+                senderInput.value = currentWho;
+            }
+        }
+    } catch (e) { console.error(e); }
 }
 
 // Применение бафа (Firebase версия)
@@ -349,41 +433,57 @@ async function applyBuff(rowId, percent, delta) {
         const docRef = db.collection('queue').doc(rowId);
         const doc = await docRef.get();
         if (!doc.exists) return;
-        
+
         const row = doc.data();
         const colBuff = `buff_${percent}`;
         const currentVal = row[colBuff] || 0;
         if (delta < 0 && currentVal <= 0) return;
 
-        const currentWho = row.sender_5 || row.sender_10 || row.sender_15 || "";
+        let currentWho = row.sender_5 || row.sender_10 || row.sender_15 || "";
+        if (!currentWho) {
+            const senderInput = document.getElementById(`sender-search-${rowId}`);
+            if (senderInput) currentWho = senderInput.value.trim();
+        }
+
+        if (currentWho && delta > 0) {
+            await docRef.update({
+                sender_5: currentWho,
+                sender_10: currentWho,
+                sender_15: currentWho
+            });
+        }
 
         await docRef.update({ [colBuff]: currentVal + delta });
 
+        let otherRows = [];
         const otherSnapshot = await db.collection('queue')
             .where('player_name', '==', row.player_name)
             .where('type', '==', row.type)
             .get();
-            
-        const updates = [];
+        
+        const otherUpdates = [];
         otherSnapshot.forEach(oDoc => {
             if (oDoc.id !== rowId) {
                 const oVal = oDoc.data()[colBuff] || 0;
                 if (delta < 0 && oVal <= 0) return;
-                updates.push(oDoc.ref.update({ [colBuff]: oVal + delta }));
+                otherRows.push(oDoc.id);
+                otherUpdates.push(oDoc.ref.update({ [colBuff]: oVal + delta }));
             }
         });
-        await Promise.all(updates);
+        await Promise.all(otherUpdates);
 
+        let senderRows = [];
         if (currentWho && currentWho !== row.player_name) {
             const senderSnapshot = await db.collection('queue')
                 .where('player_name', '==', currentWho)
                 .where('type', '==', row.type)
                 .get();
-            
+
             const senderUpdates = [];
             senderSnapshot.forEach(sDoc => {
                 const sVal = sDoc.data()[colBuff] || 0;
                 if (delta < 0 && sVal <= 0) return;
+                senderRows.push(sDoc.id);
                 senderUpdates.push(sDoc.ref.update({ [colBuff]: sVal + delta }));
             });
             await Promise.all(senderUpdates);
@@ -391,41 +491,35 @@ async function applyBuff(rowId, percent, delta) {
 
         let logMsg = "";
         if (currentWho) {
-            if (delta > 0) {
-                logMsg = `${row.player_name} получил(а) ${percent}% от ${currentWho} (${row.type})`;
-            } else {
-                logMsg = `${row.player_name} потерял(а) ${percent}% от ${currentWho} (${row.type})`;
-            }
+            if (delta > 0) logMsg = `${row.player_name} получил(а) ${percent}% от ${currentWho} (${row.type})`;
+            else logMsg = `${row.player_name} потерял(а) ${percent}% от ${currentWho} (${row.type})`;
         } else {
-            if (delta > 0) {
-                logMsg = `${row.player_name} получил(а) ${percent}% (${row.type})`;
-            } else {
-                logMsg = `${row.player_name} потерял(а) ${percent}% (${row.type})`;
-            }
+            if (delta > 0) logMsg = `${row.player_name} получил(а) ${percent}% (${row.type})`;
+            else logMsg = `${row.player_name} потерял(а) ${percent}% (${row.type})`;
         }
-        
+
         await logHistory(logMsg);
-        await refreshUI();
+        await updateCardStats(rowId);
+        for (let id of otherRows) await updateCardStats(id);
+        for (let id of senderRows) await updateCardStats(id);
+        await loadHistory();
     } catch (error) {
         console.error("Ошибка при применении бафа:", error);
     }
 }
 
 async function updateSender(rowId, newWho, b5, b10, b15) {
-    const updateData = {};
-    if (b5 > 0) updateData['sender_5'] = newWho || null;
-    if (b10 > 0) updateData['sender_10'] = newWho || null;
-    if (b15 > 0) updateData['sender_15'] = newWho || null;
-    
-    if (Object.keys(updateData).length > 0) {
-        await db.collection('queue').doc(rowId).update(updateData);
-        await loadQueue();
-    }
+    await db.collection('queue').doc(rowId).update({
+        sender_5: newWho || null,
+        sender_10: newWho || null,
+        sender_15: newWho || null
+    });
+    await updateCardStats(rowId);
 }
 
 async function clearSender(rowId) {
     await db.collection('queue').doc(rowId).update({ sender_5: null, sender_10: null, sender_15: null });
-    await loadQueue();
+    await updateCardStats(rowId);
 }
 
 window.startEdit = function(rowId) {
@@ -596,8 +690,8 @@ async function loadHistory() {
 
 window.openSenderDropdown = function(rowId, b5, b10, b15) {
     document.querySelectorAll('.sender-dropdown').forEach(el => el.classList.remove('active'));
-    const input = document.getElementById(`sender-search-${rowId}`);
-    if (input.value) input.value = "";
+    // const input = document.getElementById(`sender-search-${rowId}`);
+    // if (input.value) input.value = "";
     renderSenderList(playersList, rowId, b5, b10, b15);
 };
 
@@ -716,29 +810,55 @@ async function saveNewOrder(container) {
 }
 
 window.switchTab = function(tabId) {
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
-    
-    const activeBtn = document.querySelector(`.tab-btn[onclick="switchTab('${tabId}')"]`);
-    const activeContent = document.getElementById(`tab-${tabId}`);
-    
-    if (activeBtn) activeBtn.classList.add('active');
-    if (activeContent) activeContent.classList.add('active');
+    const currentActive = document.querySelector('.tab-content.active');
+    const targetContent = document.getElementById(`tab-${tabId}`);
+    const targetBtn = document.querySelector(`.tab-btn[onclick="switchTab('${tabId}')"]`);
 
+    // Если уже открыта эта вкладка — ничего не делаем
+    if (currentActive === targetContent) return;
+
+    // 1. Плавно скрываем текущую вкладку
+    if (currentActive) {
+        currentActive.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        currentActive.style.opacity = '0';
+        currentActive.style.transform = 'translateY(10px)';
+        
+        setTimeout(() => {
+            currentActive.classList.remove('active');
+            currentActive.style.opacity = '';
+            currentActive.style.transform = '';
+            currentActive.style.transition = '';
+        }, 250);
+    }
+
+    // 2. Через 100мс показываем новую
+    setTimeout(() => {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        if (targetBtn) targetBtn.classList.add('active');
+        
+        if (targetContent) {
+            targetContent.classList.add('active');
+        }
+    }, 100);
+
+    // 3. Сохраняем и загружаем данные
     localStorage.setItem('currentTab', tabId);
-
-    // 4. Запускаем загрузку данных для нужной вкладки
-    if (tabId === 'stats') {
-        loadStats();
-    }
-    if (tabId === 'manager') {
-        // Если нужно, чтобы при возврате обновлялась очередь
-        loadQueue(); 
-    }
-        if (tabId === 'alliance') {
-        loadAlliance(); 
-    }
+    
+    setTimeout(() => {
+        if (tabId === 'stats') loadStats();
+        if (tabId === 'manager') {
+            const dateInput = document.getElementById('add-date');
+            if (dateInput) {
+                const todayStr = getTodayStr();
+                dateInput.value = todayStr;
+                dateInput.max = todayStr;
+            }
+            loadQueue(); 
+        }
+        if (tabId === 'alliance') loadAlliance();
+    }, 150);
 };
+
 
 async function loadStats() {
     try {
@@ -871,7 +991,7 @@ window.loadAlliance = async function() {
             if (mode === 'active') {
                 card.innerHTML = `
                     <div class="alliance-info">
-                        <strong>${row.sort_order || '-'}. ${safeName}</strong>
+                        <strong onclick="copyNick('${safeName.replace(/'/g, "\\'")}')" style="cursor: pointer;" title="Нажмите, чтобы скопировать ник">${row.sort_order || '-'}. ${safeName}</strong>
                         <span>Позиция: ${row.position || '-'}</span>
                         <span>Электро: ${row.electro_level || '-'}</span>
                         <span>Спец: ${row.special_forces || 0}%</span>
@@ -885,7 +1005,7 @@ window.loadAlliance = async function() {
             } else {
                 card.innerHTML = `
                     <div class="alliance-info">
-                        <strong>${row.sort_order || '-'}. ${safeName}</strong>
+                        <strong onclick="copyNick('${safeName.replace(/'/g, "\\'")}')" style="cursor: pointer;" title="Нажмите, чтобы скопировать ник">${row.sort_order || '-'}. ${safeName}</strong>
                         <span>Позиция: ${row.position || 'R0'}</span>
                         <span>Электро: ${row.electro_level || '-'}</span>
                         <span>Уход: ${row.departure_info || '-'}</span>
@@ -1118,20 +1238,6 @@ window.confirmDelete = async function() {
     } catch (error) { alert("Ошибка: " + error.message); }
 };
 
-// Включаем сохранение по Enter для модального окна союзников
-document.addEventListener('DOMContentLoaded', () => {
-    const modal = document.getElementById('alliance-modal');
-    if (modal) {
-        modal.addEventListener('keydown', (e) => {
-            // Если нажали Enter и это не кнопка (чтобы не было двойного нажатия)
-            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
-                e.preventDefault(); // Отменяем стандартное поведение
-                saveAllianceMember(); // Вызываем функцию сохранения
-            }
-        });
-    }
-});
-
 function initAllianceDragAndDrop(mode) {
     const container = document.getElementById('alliance-list');
     if (!container) return;
@@ -1218,21 +1324,19 @@ async function saveAllianceOrder(collectionName) {
 window.filterAlliance = function() {
     const searchInput = document.getElementById('alliance-search');
     const filterSelect = document.getElementById('alliance-filter-position');
-    
-    // Если элементов нет, ничего не делаем
     if (!searchInput || !filterSelect) return;
+
+    localStorage.setItem('allianceSearch', searchInput.value);
+    localStorage.setItem('allianceFilterPos', filterSelect.value);
 
     const searchText = searchInput.value.toLowerCase();
     const filterPos = filterSelect.value;
     const cards = document.querySelectorAll('.alliance-card');
-    
     let visibleCount = 0;
 
     cards.forEach(card => {
         const nameElement = card.querySelector('.alliance-info strong');
         const cardName = nameElement ? nameElement.textContent.toLowerCase() : '';
-        
-        // Безопасно ищем позицию
         const infoText = card.textContent || '';
         const posMatch = infoText.match(/Позиция:\s*(R[0-5])/);
         const position = posMatch ? posMatch[1] : '';
@@ -1241,10 +1345,10 @@ window.filterAlliance = function() {
         const matchPosition = (filterPos === 'all') || (position === filterPos);
 
         if (matchSearch && matchPosition) {
-            card.style.display = 'flex'; 
+            card.style.display = 'flex';
             visibleCount++;
         } else {
-            card.style.display = 'none'; 
+            card.style.display = 'none';
         }
     });
 
@@ -1252,10 +1356,304 @@ window.filterAlliance = function() {
     if (countEl) countEl.textContent = `Найдено: ${visibleCount}`;
 };
 
+window.toggleTheme = function() {
+    document.body.classList.toggle('dark-mode');
+    const isDark = document.body.classList.contains('dark-mode');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    document.getElementById('theme-toggle').textContent = isDark ? '☀️' : '🌙';
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Обработчик Enter для модального окна союзников
+    const modal = document.getElementById('alliance-modal');
+    if (modal) {
+        modal.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+                e.preventDefault();
+                saveAllianceMember(); // Ваша функция сохранения
+            }
+        });
+    }
+
+    // 2. Восстановление темы при загрузке
+    if (localStorage.getItem('theme') === 'dark') {
+        document.body.classList.add('dark-mode');
+        const btn = document.getElementById('theme-toggle');
+        if (btn) btn.textContent = '☀️';
+    }
+});
+
+function updateDateTime() {
+    const now = new Date();
+    const el = document.getElementById('current-datetime');
+    
+    if (el) {
+        // Формат: ДД.ММ.ГГГГ ЧЧ:ММ:СС
+        const dateStr = now.toLocaleDateString('ru-RU');
+        const timeStr = now.toLocaleTimeString('ru-RU');
+        el.textContent = `${dateStr} ${timeStr}`;
+    }
+}
+
+// Принудительная фиксация виджета при скролле (для мобильных)
+window.addEventListener('scroll', () => {
+    const widget = document.getElementById('top-widgets');
+    if (widget) {
+        widget.style.top = '15px';
+        widget.style.right = '15px';
+    }
+});
+
+// Запускаем обновление каждую секунду
+setInterval(updateDateTime, 1000);
+updateDateTime(); // И сразу при загрузке
+
+async function exportQueueToExcel() {
+    try {
+        showToast("Сбор данных для Excel...");
+        
+        let queueData = [];
+        
+        // Загрузка данных (Supabase или Firebase)
+        if (typeof supabase !== 'undefined') {
+            const { data, error } = await db.from('queue').select('*').order('sort_order', { ascending: true });
+            if (error) throw error;
+            queueData = data;
+        } else {
+            const snapshot = await db.collection('queue').get();
+            queueData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            queueData.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        }
+
+        if (!queueData || queueData.length === 0) {
+            alert("Очередь пуста!");
+            return;
+        }
+
+        // Подготовка данных
+        const stroykaData = [];
+        const issledData = [];
+
+        queueData.forEach(row => {
+            const startDate = new Date(`${row.start_date}T${row.start_time || '00:00:00'}`);
+            const today = new Date();
+            let diffMs = Math.max(0, today - startDate);
+            let passedDays = diffMs / (1000 * 60 * 60 * 24);
+            
+            const b5 = row.buff_5 || 0;
+            const b10 = row.buff_10 || 0;
+            const b15 = row.buff_15 || 0;
+            
+            let rem = Math.max(0, row.total_days - passedDays);
+            rem = rem * Math.pow(0.95, b5) * Math.pow(0.90, b10) * Math.pow(0.85, b15);
+            rem = Math.round(rem * 100) / 100;
+
+            const excelRow = [
+                row.player_name,
+                row.start_date.split('-').reverse().join('.'),
+                row.total_days,
+                rem,
+                row.sender_5 || row.sender_10 || row.sender_15 || " ",
+                b5, b10, b15,
+                rem < 10.99 ? "Закончено" : ((b5 > 0 || b10 > 0 || b15 > 0) ? "Ускорено" : "В работе")
+            ];
+
+            if (row.type === "Стройка") stroykaData.push(excelRow);
+            else if (row.type === "Исследование") issledData.push(excelRow);
+        });
+
+        // --- СОЗДАНИЕ ЛИСТА ---
+        const wb = XLSX.utils.book_new();
+        const wsData = []; // Массив строк для Excel
+
+        // 1. Заголовок таблицы
+        const headers = ["Игрок", "Дата старта", "Всего дней", "Осталось", "Кто скинул", "5%", "10%", "15%", "Статус"];
+        
+        // 2. Строка-разделитель "СТРОЙКА"
+        wsData.push(["СТРОЙКА"]); 
+        wsData.push(headers); // Заголовки колонок
+        
+        // 3. Данные Стройки
+        stroykaData.forEach(row => wsData.push(row));
+        
+        // 4. Пустая строка для красоты
+        wsData.push([]); 
+        
+        // 5. Строка-разделитель "ИССЛЕДОВАНИЯ"
+        wsData.push(["ИССЛЕДОВАНИЯ"]);
+        wsData.push(headers); // Заголовки колонок
+        
+        // 6. Данные Исследований
+        issledData.forEach(row => wsData.push(row));
+
+        // Создаем лист из массива
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+        // --- НАСТРОЙКА СТИЛЕЙ ---
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        
+        // Вычисляем индексы ключевых строк
+        const stroykaStartRow = 0;
+        const stroykaHeadersRow = 1;
+        const stroykaDataEndRow = 1 + stroykaData.length; // Последняя строка данных стройки
+        const emptyRow = stroykaDataEndRow + 1;
+        const issledStartRow = emptyRow + 1; // Строка "ИССЛЕДОВАНИЯ"
+        const issledHeadersRow = issledStartRow + 1; // Заголовки колонок для исследований
+
+        for (let R = range.s.r; R <= range.e.r; ++R) {
+            for (let C = range.s.c; C <= range.e.c; ++C) {
+                const cell = ws[XLSX.utils.encode_cell({ r: R, c: C })];
+                if (!cell) continue;
+
+                // Базовый стиль для всех ячеек
+                cell.s = {
+                    font: { name: "Times New Roman", sz: 14 },
+                    alignment: { vertical: "center", horizontal: "left" },
+                    border: {
+                        top: { style: "thin", color: { rgb: "CCCCCC" } },
+                        bottom: { style: "thin", color: { rgb: "CCCCCC" } },
+                        left: { style: "thin", color: { rgb: "CCCCCC" } },
+                        right: { style: "thin", color: { rgb: "CCCCCC" } }
+                    }
+                };
+
+                // Стиль для "СТРОЙКА" и "ИССЛЕДОВАНИЯ"
+                if (R === stroykaStartRow || R === issledStartRow) {
+                    cell.s.font.bold = true;
+                    cell.s.font.sz = 14;
+                    cell.s.alignment.horizontal = "center";
+                    cell.s.fill = { fgColor: { rgb: "FCE7F3" } };
+                }
+                
+                // Стиль для заголовков колонок
+                if (R === stroykaHeadersRow || R === issledHeadersRow) {
+                    cell.s.font.bold = true;
+                    cell.s.fill = { fgColor: { rgb: "FBCFE8" } };
+                    cell.s.alignment.horizontal = "center";
+                }
+
+                // Красим статусы
+                if (C === 8) { // Колонка "Статус"
+                    if (cell.v === "Закончено") cell.s.fill = { fgColor: { rgb: "F77AB8" } }; // Зеленый
+                    if (cell.v === "Ускорено") cell.s.fill = { fgColor: { rgb: "F397C7" } }; // Синий
+                    if (cell.v === "В работе") cell.s.fill = { fgColor: { rgb: "FCC6E4" } }; // Розовый
+                }
+            }
+        }
+
+        // Ширина колонок
+        ws['!cols'] = [
+            { wch: 25 }, { wch: 20 }, { wch: 20 }, { wch: 20 },
+            { wch: 25 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 15 }
+        ];
+
+        // Объединяем ячейки для заголовков "СТРОЙКА" и "ИССЛЕДОВАНИЯ" (на всю ширину)
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }, // Стройка
+            { s: { r: issledStartRow, c: 0 }, e: { r: issledStartRow, c: 8 } } // Исследования
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, "Очередь");
+
+        // Скачивание
+        const dateStr = new Date().toLocaleDateString('ru-RU').replace(/\./g, '-');
+        XLSX.writeFile(wb, `Очередь_Бафов_${dateStr}.xlsx`);
+        
+        showToast("Excel-файл успешно скачан!");
+
+    } catch (error) {
+        console.error("Ошибка экспорта:", error);
+        alert("Ошибка при создании Excel: " + error.message);
+    }
+}
+
+
+function showFinishNotification(playerName, type, remDays) {
+    // 1. Находим или создаем контейнер
+    let container = document.querySelector('.finish-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'finish-toast-container';
+        document.body.appendChild(container);
+    }
+
+    // 2. Создаем уведомление
+    const toast = document.createElement('div');
+    toast.className = `finish-toast ${type === 'Стройка' ? 'stroyka' : 'issledovanie'}`;
+    
+    const typeText = type === 'Стройка' ? 'стройку' : 'исследование';
+    toast.innerHTML = `Игрок <strong>${playerName}</strong> скоро закончит ${typeText} (осталось ${remDays} дн.)`;
+    
+    container.appendChild(toast);
+    
+    // Показываем с анимацией
+    setTimeout(() => toast.classList.add('show'), 10);
+    
+    // Скрываем через 5 секунд и удаляем элемент
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+            // Если в контейнере больше нет уведомлений, удаляем и его
+            if (container.children.length === 0) {
+                container.parentNode.removeChild(container);
+            }
+        }, 400);
+    }, 5000);
+}
+
+window.copyNick = function(name) {
+    if (!name) return;
+    navigator.clipboard.writeText(name).then(() => {
+        showToast(`Ник "${name}" скопирован!`);
+    }).catch(() => {
+        // Fallback для старых браузеров
+        const textArea = document.createElement('textarea');
+        textArea.value = name;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        showToast(`Ник "${name}" скопирован!`);
+    });
+};
+
+window.clearAllianceSearch = function() {
+    const input = document.getElementById('alliance-search');
+    if (input) {
+        input.value = '';
+        localStorage.setItem('allianceSearch', '');
+        filterAlliance();
+    }
+};
+
+async function updateQueueStats() {
+    try {
+        const snapshot = await db.collection('queue').get();
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        for (let row of data) {
+            await updateCardStats(row.id);
+        }
+    } catch (error) {
+        console.error("Ошибка updateQueueStats:", error);
+    }
+}
+
 init();
 
 setInterval(() => {
+    // Обновляем дату в поле (на случай смены дня)
+    const dateInput = document.getElementById('add-date');
+    if (dateInput) {
+        const todayStr = getTodayStr();
+        if (dateInput.value !== todayStr) {
+            dateInput.value = todayStr;
+            dateInput.max = todayStr;
+        }
+    }
+    
     if (editingRowId === null) {
-        loadQueue();
+        updateQueueStats();
     }
 }, 30000);
