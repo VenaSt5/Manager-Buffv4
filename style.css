@@ -247,11 +247,42 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 72, 1
 .action-btn { background: transparent; border: none; cursor: pointer; font-size: 0.9rem; opacity: 0.6; transition: 0.2s; padding: 0 2px; color: var(--color-5); }
 .action-btn:hover { opacity: 1; }
 
-.progress-container { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.progress-text { font-size: 0.75rem; font-weight: bold; white-space: nowrap; color: var(--color-5); }
-progress { flex-grow: 1; height: 4px; border-radius: 2px; -webkit-appearance: none; appearance: none; }
-progress::-webkit-progress-bar { background: var(--color-3); border-radius: 2px; }
-progress::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
+.progress-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.progress-text {
+    font-size: 0.8rem;
+    font-weight: bold;
+    white-space: nowrap;
+    color: var(--color-5);
+}
+
+progress {
+    flex-grow: 1;
+    height: 6px;          /* было 4px — стало толще */
+    border-radius: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+progress::-webkit-progress-bar {
+    background: var(--color-3);
+    border-radius: 4px;
+}
+progress::-webkit-progress-value {
+    background: var(--accent);
+    border-radius: 4px;
+}
+
+.buff-progress {
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: var(--color-4);
+    white-space: nowrap;
+}
 
 .buff-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .buff-btn-group { display: flex; border: 1px solid var(--color-3); border-radius: 4px; overflow: hidden; height: 24px; flex-grow: 1; min-width: 60px; }
