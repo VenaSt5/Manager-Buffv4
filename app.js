@@ -446,7 +446,7 @@ async function updateCardStats(rowId) {
             needTotal = Math.ceil(Math.log(10.99 / row.total_days) / Math.log(0.85));
             if (needTotal < 0) needTotal = 0;
         }
-        buffProgEl.textContent = `${doneBuffs}/${needTotal} бафов`;
+        buffProgEl.textContent = `${doneBuffs}/${needTotal}`;
     }
 
         const senderInput = card.querySelector(`#sender-search-${rowId}`);
