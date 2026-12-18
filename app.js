@@ -591,7 +591,8 @@ window.saveEdit = async function(rowId) {
         let logMsg = `Изменен(а) ${oldName}`;
         if (oldName !== newName) logMsg += ` -> ${newName}`;
         await logHistory(logMsg);
-        await updateCardStats(rowId);
+        await loadQueue();
+        // await updateCardStats(rowId);
         await loadHistory();
     } catch (error) {
         alert("Ошибка при сохранении: " + error.message);
