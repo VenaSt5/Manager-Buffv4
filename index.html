@@ -335,6 +335,25 @@
         </div>
     </div>
 
+    <!-- Кнопка для открытия боковой панели (справа) -->
+    <button id="sidebar-toggle" class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+
+    <!-- Боковая панель справа -->
+    <div id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+            <strong>Очередь</strong>
+            <button class="sidebar-close" onclick="toggleSidebar()">✕</button>
+        </div>
+        <div class="sidebar-block">
+            <h4>Стройка</h4>
+            <pre id="sidebar-stroyka-list" class="sidebar-list">Загрузка...</pre>
+        </div>
+        <div class="sidebar-block">
+            <h4>Исследования</h4>
+            <pre id="sidebar-issled-list" class="sidebar-list">Загрузка...</pre>
+        </div>
+    </div>
+
 
     <script>
         function toggleTimeInput() {

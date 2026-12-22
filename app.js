@@ -397,7 +397,7 @@ function createCard(row, num) {
             </div>
             <div>
                 <button class="action-btn" onclick="startEdit('${row.id}')" title="Редактировать">✏️</button>
-                <<button class="action-btn" onclick="clearBuffs('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Очистить все бафы">🧹</button>
+                <button class="action-btn" onclick="clearBuffs('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Очистить все бафы">🧹</button>
                 <button class="action-btn" onclick="deleteRow('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Удалить">🗑️</button>
             </div>
         </div>
@@ -1738,7 +1738,6 @@ async function updateSidebar() {
         const snapshot = await db.collection('queue').get();
         const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-        if (!data) return;
 
         const stroyka = data.filter(r => r.type === 'Стройка');
         const issled = data.filter(r => r.type === 'Исследование');
