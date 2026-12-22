@@ -25,6 +25,7 @@ body {
     color: var(--text); 
     padding: 15px;
     line-height: 1.3;
+    position: relative;
 }
 
 /* УМЕНЬШИЛИ ШИРИНУ САЙТА (чтобы не во весь экран) */
@@ -891,7 +892,7 @@ tr:hover {
 
 /* --- БЛОК С ВИДЖЕТАМИ --- */
 .top-widgets {
-    position: fixed !important; /* Принудительно фиксируем */
+    position: absolute !important; /* Принудительно фиксируем */
     top: 15px !important;
     right: 15px !important;
     left: auto !important; /* Убираем растягивание влево */
