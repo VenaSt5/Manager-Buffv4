@@ -392,7 +392,6 @@ function createCard(row, num) {
                     ${checkboxHtml}
                     <span class="queue-number">${num}</span> ${row.player_name}
                 </h3>
-                <p>${row.start_date.split('-').reverse().join('.')} | <strong>${row.total_days} дн.</strong></p>
                 <span class="status-badge ${statusClass}" id="status-${row.id}">${statusText}</span>
             </div>
             <div>
@@ -401,6 +400,7 @@ function createCard(row, num) {
                 <button class="action-btn" onclick="deleteRow('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Удалить">🗑️</button>
             </div>
         </div>
+        <p class="player-dates">${row.start_date.split('-').reverse().join('.')} | <strong>${row.total_days} дн.</strong></p>
         
         <div class="progress-container">
             <span class="progress-text" id="rem-text-${row.id}">${rem} дн.</span>
