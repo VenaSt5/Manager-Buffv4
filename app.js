@@ -385,10 +385,6 @@ function createCard(row, num) {
     ? `<input type="checkbox" class="card-checkbox" onchange="toggleSelect('${row.id}', this.checked)" ${selectedIds.has(row.id) ? 'checked' : ''}>`
     : '';
 
-const checkboxHtml = selectMode
-    ? `<input type="checkbox" class="card-checkbox" onchange="toggleSelect('${row.id}', this.checked)" ${selectedIds.has(row.id) ? 'checked' : ''}>`
-    : '';
-
     div.innerHTML = `
         <div class="player-header">
             <div class="player-info-group">
