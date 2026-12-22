@@ -164,21 +164,35 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 72, 1
     background: var(--color-2); 
 }
 
-/* Адаптивность ТОЛЬКО для телефонов (когда экран узкий) */
+/* Адаптивность для телефонов */
 @media (max-width: 850px) {
     .control-bar {
         flex-direction: column;
         align-items: stretch;
         flex-wrap: wrap;
     }
+    
+    /* Группа кнопок копирования */
     .copy-group-right {
+        display: flex;
+        flex-wrap: wrap; /* Разрешаем перенос кнопок */
+        gap: 8px;
         justify-content: space-between;
     }
+    
+    /* Кнопки копирования и Excel */
     .copy-group-right .copy-btn {
-        flex: 1;
+        flex: 1 1 calc(50% - 4px); /* По две кнопки в ряд */
+        min-width: 120px;
+        font-size: 0.75rem; /* Чуть уменьшаем шрифт, чтобы влезло */
+    }
+
+    /* Кнопка Excel делаем на всю ширину, чтобы она съехала вниз */
+    .copy-group-right .copy-btn[onclick="exportQueueToExcel()"] {
+        flex: 1 1 100%; /* Занимает всю ширину */
+        margin-top: 5px;
     }
 }
-
 #queue-container {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -211,6 +225,13 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 72, 1
 .player-info-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .player-info-group h3 { font-size: 0.95rem; color: var(--color-5); margin: 0; font-weight: 700; }
 .player-info-group p { font-size: 0.7rem; color: var(--color-4); margin: 0; }
+
+.player-dates {
+    font-size: 0.7rem;
+    color: var(--color-4);
+    margin: 0 0 4px 0;
+    line-height: 1.2;
+}
 
 /* --- СТАТУСЫ С ЯРКИМ РОЗОВЫМ ГРАДИЕНТОМ --- */
 .status-badge { 
@@ -1283,5 +1304,181 @@ body, .card, .player-card, .top-widgets, .tab-content, .modal-content {
         right: 5px;
         gap: 4px;
     }
+}
+
+/* Кнопка-значок справа */
+.sidebar-toggle {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    z-index: 10001;
+    background: var(--card-bg);
+    color: var(--color-5);
+    border: 1px solid var(--color-3);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    padding: 10px 6px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: -2px 0 6px rgba(0,0,0,0.1);
+    transition: 0.3s;
+}
+.sidebar-toggle:hover { background: var(--color-1); }
+
+/* Сама панель справа */
+.sidebar {
+    position: fixed;
+    top: 10%;
+    right: -320px;          /* Скрыта за правым краем */
+    width: 320px;
+    height: auto;
+    max-height: 80vh;
+    background: var(--card-bg);
+    color: var(--color-5);
+    box-shadow: -2px 0 12px rgba(0,0,0,0.2);
+    z-index: 10000;
+    transition: right 0.3s ease;
+    padding: 15px;
+    overflow-y: auto;
+    border-left: 4px solid var(--color-4);
+    border-radius: 12px 0 0 12px; /* Скруглим левые углы, чтобы не впритык */
+}
+.sidebar.open { right: 0; }
+
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    color: var(--color-5);
+}
+.sidebar-close {
+    background: transparent;
+    border: none;
+    font-size: 1.2rem;
+    cursor: pointer;
+    color: var(--color-5);
+}
+
+.sidebar-block { margin-bottom: 20px; }
+.sidebar-block h4 { margin: 0 0 6px 0; font-size: 0.95rem; color: var(--accent); }
+
+.sidebar-list {
+    margin: 0;
+    padding: 8px;
+    background: var(--color-1);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    font-family: 'Segoe UI', sans-serif;
+    color: var(--color-5);
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+/* Тёмная тема для боковой панели */
+body.dark-mode .sidebar {
+    background: #2c1624;
+    color: #fce7f3;
+    border-left-color: #5c2a45;
+}
+body.dark-mode .sidebar-list {
+    background: #1a0b14;
+    color: #fce7f3;
+}
+body.dark-mode .sidebar-header {
+    color: #fce7f3;
+}
+body.dark-mode .sidebar-close {
+    color: #fce7f3;
+}
+body.dark-mode .sidebar-toggle {
+    background: #2c1624;
+    color: #fce7f3;
+    border-color: #5c2a45;
+}
+
+/* Панель инструментов (слева, на одном уровне с виджетами) */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--card-bg);
+    padding: 5px 12px;
+    border-radius: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    border: 1px solid var(--color-3);
+    align-items: center;
+    position: fixed;        /* как виджеты — уезжает со скроллом */
+    top: 15px;                 /* на одном уровне с виджетами */
+    left: 15px;                /* слева */
+    z-index: 9998;
+}
+
+.tool-btn {
+    background: var(--color-1);
+    color: var(--color-5);
+    border: 1px solid var(--color-2);
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: normal;
+    font-family: inherit;
+    transition: 0.2s;
+    white-space: nowrap;
+    min-width: 44px;
+    height: 40px;
+    text-align: center;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tool-btn:hover { background: var(--color-2); }
+.tool-btn.danger { background: #fef2f2; color: #ef4444; border-color: #fca5a5; }
+.tool-btn.danger:hover { background: #fee2e2; }
+
+body.dark-mode .tool-btn {
+    background: #3d1c2e;
+    color: #fce7f3;
+    border-color: #5c2a45;
+}
+body.dark-mode .tool-btn.danger {
+    background: #4a1a1a;
+    color: #ff6b6b;
+    border-color: #7a2a2a;
+}
+
+@media (max-width: 600px) {
+    .toolbar {
+        gap: 6px;
+        padding: 6px 8px;
+        left: 10px;
+        top: 10px;
+    }
+    .tool-btn {
+        min-width: 40px;
+        height: 38px;
+        font-size: 1.1rem;
+        padding: 6px 8px;
+    }
+}
+
+.dropdown-item.highlighted {
+    background: var(--color-1);
+    font-weight: bold;
+}
+
+/* Квадратик выбора в карточке */
+.card-checkbox {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    cursor: pointer;
+    accent-color: var(--accent);
 }
 

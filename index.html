@@ -17,6 +17,19 @@
         <div id="current-datetime" class="datetime-text">14.12.2026 11:14:07</div>
         <button id="theme-toggle" class="theme-btn" onclick="toggleTheme()">🌙</button>
     </div>
+
+    <!-- Панель инструментов -->
+    <div class="toolbar">
+        <button class="tool-btn" onclick="location.reload()" title="Обновить страницу">⟳</button>
+        <button class="tool-btn" id="btn-select-mode" onclick="toggleSelectMode()" title="Выбрать игроков">☐</button>
+        <button class="tool-btn" id="btn-select-all" onclick="toggleSelectAll()" title="Выбрать / снять всех" style="display:none;">☐</button>
+        <button class="tool-btn" id="btn-buff-15" onclick="buffSelected('15')" title="+15% выбранным" style="display:none;">15%</button>
+        <button class="tool-btn" id="btn-buff-10" onclick="buffSelected('10')" title="+10% выбранным" style="display:none;">10%</button>
+        <button class="tool-btn" id="btn-buff-5" onclick="buffSelected('5')" title="+5% выбранным" style="display:none;">5%</button>
+        <button class="tool-btn danger" id="btn-delete-selected" onclick="deleteSelected()" title="Удалить выбранных" style="display:none;">✖</button>
+        <button class="tool-btn" id="btn-cancel-select" onclick="toggleSelectMode()" title="Отмена" style="display:none;">↩</button>
+    </div>
+
     <div class="container">
         <header>
             <h1>🌸 Управление Бафами 🌸</h1>

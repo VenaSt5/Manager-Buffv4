@@ -6,6 +6,10 @@ let currentFilter = "Все";
 let editingRowId = null;
 let notifiedPlayers = {}; // Храним, кому уже показали уведомление
 
+window.addEventListener('beforeunload', () => {
+    localStorage.setItem('scrollPosition', window.scrollY);
+});
+
 function getTodayStr() {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -23,6 +27,14 @@ async function init() {
         dateInput.max = todayStr;
     }
     toggleTimeInput();
+
+    // Восстанавливаем сохраненный фильтр типа
+    const savedFilter = localStorage.getItem('queueFilter') || 'Все';
+    const filterRadio = document.querySelector(`input[name="filter-type"][value="${savedFilter}"]`);
+    if (filterRadio) {
+        filterRadio.checked = true;
+        currentFilter = savedFilter;
+    }
 
     await refreshUI();
     
@@ -43,8 +55,32 @@ async function init() {
         const filtered = playersList.filter(p => p.toLowerCase().includes(val));
         renderDropdown(filtered);
     });
+
+    let playerDropdownIndex = -1;
+    searchInput.addEventListener('keydown', (e) => {
+        if (!dropdown.classList.contains('active')) return;
+        const items = dropdown.querySelectorAll('.dropdown-item');
+        if (!items.length) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            playerDropdownIndex = (playerDropdownIndex + 1) % items.length;
+            items.forEach((el, i) => el.classList.toggle('highlighted', i === playerDropdownIndex));
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            playerDropdownIndex = (playerDropdownIndex - 1 + items.length) % items.length;
+            items.forEach((el, i) => el.classList.toggle('highlighted', i === playerDropdownIndex));
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (playerDropdownIndex >= 0 && items[playerDropdownIndex]) {
+                items[playerDropdownIndex].click();
+                playerDropdownIndex = -1;
+            }
+        }
+    });
     
     function renderDropdown(list) {
+        playerDropdownIndex = -1; // <-- сброс при новом рендере
         if (list.length === 0) {
             dropdown.innerHTML = '<div class="dropdown-item" style="color:#999; cursor:default;">Ничего не найдено</div>';
         } else {
@@ -52,7 +88,7 @@ async function init() {
         }
         dropdown.classList.add('active');
     }
-    
+
     document.addEventListener('click', (e) => {
         if (e.target !== searchInput && !dropdown.contains(e.target)) {
             dropdown.classList.remove('active');
@@ -65,9 +101,18 @@ async function init() {
     document.querySelectorAll('input[name="filter-type"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
             currentFilter = e.target.value;
+            localStorage.setItem('queueFilter', currentFilter);
             loadQueue();
         });
     });
+
+    // Восстанавливаем позицию скролла
+    const savedScroll = localStorage.getItem('scrollPosition');
+    if (savedScroll) {
+        window.scrollTo(0, parseInt(savedScroll));
+    }
+    document.body.style.visibility = 'visible'; // показываем страницу
+
 }
 
 window.selectPlayer = function(name) {
@@ -121,7 +166,7 @@ async function addQueueItem(e) {
 
     if (timeMode === 'now') {
         const now = new Date();
-        start_date = now.toISOString().split('T')[0];
+        start_date = getTodayStr();
         start_time = now.toTimeString().split(' ')[0];
     } else {
         start_date = document.getElementById('add-date').value;
@@ -336,10 +381,15 @@ function createCard(row, num) {
     const progressVal = Math.max(0, Math.min(100, (rem / row.total_days) * 100));
     const currentWho = row.sender_5 || row.sender_10 || row.sender_15 || "";
 
+    const checkboxHtml = selectMode
+    ? `<input type="checkbox" class="card-checkbox" onchange="toggleSelect('${row.id}', this.checked)" ${selectedIds.has(row.id) ? 'checked' : ''}>`
+    : '';
+
     div.innerHTML = `
         <div class="player-header">
             <div class="player-info-group">
                 <h3 onclick="copyNick('${row.player_name.replace(/'/g, "\\'")}')" style="cursor: pointer;" title="Нажмите, чтобы скопировать ник">
+                    ${checkboxHtml}
                     <span class="queue-number">${num}</span> ${row.player_name}
                 </h3>
                 <p>${row.start_date.split('-').reverse().join('.')} | <strong>${row.total_days} дн.</strong></p>
@@ -347,6 +397,7 @@ function createCard(row, num) {
             </div>
             <div>
                 <button class="action-btn" onclick="startEdit('${row.id}')" title="Редактировать">✏️</button>
+                <<button class="action-btn" onclick="clearBuffs('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Очистить все бафы">🧹</button>
                 <button class="action-btn" onclick="deleteRow('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Удалить">🗑️</button>
             </div>
         </div>
@@ -1673,6 +1724,170 @@ async function updateQueueStats() {
         console.error("Ошибка updateQueueStats:", error);
     }
 }
+
+window.toggleSidebar = function() {
+    const sidebar = document.getElementById('sidebar');
+    sidebar.classList.toggle('open');
+    if (sidebar.classList.contains('open')) {
+        updateSidebar();
+    }
+};
+
+async function updateSidebar() {
+    try {
+        const snapshot = await db.collection('queue').get();
+        const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        data.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+        if (!data) return;
+
+        const stroyka = data.filter(r => r.type === 'Стройка');
+        const issled = data.filter(r => r.type === 'Исследование');
+
+        const formatList = (rows) => rows.map((row, i) => {
+            const startDate = new Date(`${row.start_date}T${row.start_time || '00:00:00'}`);
+            const today = new Date();
+            let diffMs = Math.max(0, today - startDate);
+            let passedDays = diffMs / (1000 * 60 * 60 * 24);
+
+            const b5 = row.buff_5 || 0, b10 = row.buff_10 || 0, b15 = row.buff_15 || 0;
+            let remDays = Math.max(0, row.total_days - passedDays);
+            remDays = remDays * Math.pow(0.95, b5) * Math.pow(0.90, b10) * Math.pow(0.85, b15);
+
+            const fullDays = Math.floor(remDays);
+            const remainingHours = Math.round((remDays - fullDays) * 24);
+            let finalDays = fullDays, finalHours = remainingHours;
+            if (finalHours === 24) { finalDays += 1; finalHours = 0; }
+
+            let timeStr = '';
+            if (finalDays > 0) timeStr += `${finalDays}дн. `;
+            if (finalHours > 0 || finalDays === 0) timeStr += `${finalHours}ч.`;
+
+            return `${i + 1}. ${row.player_name} — ${timeStr.trim()}`;
+        }).join('\n');
+
+        document.getElementById('sidebar-stroyka-list').textContent = stroyka.length ? formatList(stroyka) : 'Пусто';
+        document.getElementById('sidebar-issled-list').textContent = issled.length ? formatList(issled) : 'Пусто';
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+let selectMode = false;
+let selectedIds = new Set();
+
+window.toggleSelectMode = function() {
+    selectMode = !selectMode;
+    selectedIds.clear();
+
+    document.getElementById('btn-select-mode').style.display = selectMode ? 'none' : '';
+    document.getElementById('btn-select-all').style.display = selectMode ? '' : 'none';
+    document.getElementById('btn-buff-15').style.display = selectMode ? '' : 'none';
+    document.getElementById('btn-buff-10').style.display = selectMode ? '' : 'none';
+    document.getElementById('btn-buff-5').style.display = selectMode ? '' : 'none';
+    document.getElementById('btn-delete-selected').style.display = selectMode ? '' : 'none';
+    document.getElementById('btn-cancel-select').style.display = selectMode ? '' : 'none';
+
+    loadQueue();
+};
+
+window.toggleSelectAll = function() {
+    const cards = document.querySelectorAll('.player-card');
+    const total = cards.length;
+    if (total === 0) return;
+
+    if (selectedIds.size >= total) {
+        // Снимаем всех
+        selectedIds.clear();
+        cards.forEach(card => {
+            const cb = card.querySelector('.card-checkbox');
+            if (cb) cb.checked = false;
+        });
+    } else {
+        // Выбираем всех
+        cards.forEach(card => {
+            const id = card.getAttribute('data-id');
+            if (id) {
+                selectedIds.add((id));
+                const cb = card.querySelector('.card-checkbox');
+                if (cb) cb.checked = true;
+            }
+        });
+    }
+    updateSelectAllIcon();
+};
+
+window.updateSelectAllIcon = function() {
+    const btn = document.getElementById('btn-select-all');
+    if (!btn) return;
+    const cards = document.querySelectorAll('.player-card');
+    const total = cards.length;
+    if (total === 0) { btn.textContent = '☐'; return; }
+    btn.textContent = (selectedIds.size >= total) ? '☑' : '☐';
+};
+
+window.deleteSelected = async function() {
+    if (selectedIds.size === 0) { alert("Выберите игроков!"); return; }
+    if (!confirm(`Удалить ${selectedIds.size} записей?`)) return;
+
+    for (let id of selectedIds) {
+        await db.collection('queue').doc(id).delete();
+        await logHistory(`Удален(а) выбранный игрок (id ${id})`);
+    }
+
+    selectedIds.clear();
+    selectMode = false;
+    toggleSelectMode(); // вернуть кнопки
+    await loadQueue();
+};
+
+window.buffSelected = async function(percent) {
+    if (selectedIds.size === 0) { alert("Выберите игроков!"); return; }
+    for (let id of selectedIds) {
+        await applyBuff(id, percent, 1);
+    }
+    selectedIds.clear();
+    selectMode = false;
+    toggleSelectMode();
+};
+
+window.toggleSelect = function(rowId, checked) {
+    if (checked) selectedIds.add(rowId);
+    else selectedIds.delete(rowId);
+    updateSelectAllIcon();
+};
+
+// --- Глобальная навигация стрелками в списках «Кто скинул» ---
+document.addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return;
+    const input = document.activeElement;
+    if (!input || !input.classList.contains('sender-input')) return;
+    const idMatch = input.id.match(/sender-search-(.+)/);
+    if (!idMatch) return;
+    const dropdown = document.getElementById(`sender-dropdown-${idMatch[1]}`);
+    if (!dropdown || !dropdown.classList.contains('active')) return;
+    const items = dropdown.querySelectorAll('.dropdown-item');
+    if (!items.length) return;
+
+    let idx = Array.from(items).findIndex(el => el.classList.contains('highlighted'));
+    if (e.key === 'ArrowDown') { idx = (idx + 1) % items.length; e.preventDefault(); }
+    if (e.key === 'ArrowUp') { idx = (idx - 1 + items.length) % items.length; e.preventDefault(); }
+    items.forEach((el, i) => el.classList.toggle('highlighted', i === idx));
+    if (e.key === 'Enter') { e.preventDefault(); if (items[idx]) items[idx].click(); }
+});
+
+window.clearBuffs = async function(rowId, playerName) {
+    try {
+        await db.collection('queue').doc(rowId).update({
+            buff_5: 0, buff_10: 0, buff_15: 0,
+            sender_5: null, sender_10: null, sender_15: null
+        });
+        await logHistory(`Сброшены все бафы у ${playerName}`);
+        await updateCardStats(rowId);
+        await loadHistory();
+    } catch (error) {
+        alert("Ошибка: " + error.message);
+    }
+};
 
 init();
 
