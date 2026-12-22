@@ -385,6 +385,10 @@ function createCard(row, num) {
     ? `<input type="checkbox" class="card-checkbox" onchange="toggleSelect('${row.id}', this.checked)" ${selectedIds.has(row.id) ? 'checked' : ''}>`
     : '';
 
+const checkboxHtml = selectMode
+    ? `<input type="checkbox" class="card-checkbox" onchange="toggleSelect('${row.id}', this.checked)" ${selectedIds.has(row.id) ? 'checked' : ''}>`
+    : '';
+
     div.innerHTML = `
         <div class="player-header">
             <div class="player-info-group">
@@ -392,6 +396,7 @@ function createCard(row, num) {
                     ${checkboxHtml}
                     <span class="queue-number">${num}</span> ${row.player_name}
                 </h3>
+                <span class="player-date-inline">${row.start_date.split('-').reverse().join('.')}</span>
                 <span class="status-badge ${statusClass}" id="status-${row.id}">${statusText}</span>
             </div>
             <div>
@@ -400,10 +405,9 @@ function createCard(row, num) {
                 <button class="action-btn" onclick="deleteRow('${row.id}', '${row.player_name.replace(/'/g, "\\'")}')" title="Удалить">🗑️</button>
             </div>
         </div>
-        <p class="player-dates">${row.start_date.split('-').reverse().join('.')} | <strong>${row.total_days} дн.</strong></p>
-        
+    
         <div class="progress-container">
-            <span class="progress-text" id="rem-text-${row.id}">${rem} дн.</span>
+            <span class="progress-text" id="rem-text-${row.id}">${rem}/${row.total_days} дн.</span>
             <progress id="progress-${row.id}" value="0" max="100" data-target="${progressVal}"></progress>
             <span class="buff-progress" id="buff-progress-${row.id}">${doneBuffs}/${needTotal}</span>
         </div>
@@ -475,7 +479,7 @@ async function updateCardStats(rowId) {
         const progressEl = card.querySelector(`#progress-${rowId}`);
         const statusEl = card.querySelector(`#status-${rowId}`);
 
-        if (remTextEl) remTextEl.textContent = `${rem} дн.`;
+        if (remTextEl) remTextEl.textContent = `${rem}/${row.total_days} дн.`;
         if (progressEl) progressEl.value = progressVal;
         if (statusEl) {
             statusEl.textContent = statusText;
@@ -1826,16 +1830,18 @@ window.updateSelectAllIcon = function() {
 
 window.deleteSelected = async function() {
     if (selectedIds.size === 0) { alert("Выберите игроков!"); return; }
-    if (!confirm(`Удалить ${selectedIds.size} записей?`)) return;
+    openConfirmDeleteSelected();
+};
 
+window.confirmDeleteSelected = async function() {
+    closeConfirmDeleteSelected();
     for (let id of selectedIds) {
         await db.collection('queue').doc(id).delete();
         await logHistory(`Удален(а) выбранный игрок (id ${id})`);
     }
-
     selectedIds.clear();
     selectMode = false;
-    toggleSelectMode(); // вернуть кнопки
+    toggleSelectMode();
     await loadQueue();
 };
 
@@ -1886,6 +1892,20 @@ window.clearBuffs = async function(rowId, playerName) {
     } catch (error) {
         alert("Ошибка: " + error.message);
     }
+};
+
+window.openConfirmDeleteSelected = function() {
+    if (selectedIds.size === 0) {
+        alert("Выберите игроков!");
+        return;
+    }
+    document.getElementById('confirm-delete-selected-text').textContent =
+        `Удалить ${selectedIds.size} записей?`;
+    document.getElementById('confirm-delete-selected-modal').classList.add('active');
+};
+
+window.closeConfirmDeleteSelected = function() {
+    document.getElementById('confirm-delete-selected-modal').classList.remove('active');
 };
 
 init();

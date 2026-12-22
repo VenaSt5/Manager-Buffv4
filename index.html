@@ -335,6 +335,17 @@
         </div>
     </div>
 
+    <div id="confirm-delete-selected-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Подтверждение</h2>
+            <p id="confirm-delete-selected-text">Удалить выбранные записи?</p>
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="closeConfirmDeleteSelected()">Отмена</button>
+                <button class="btn-save" onclick="confirmDeleteSelected()">Удалить</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Кнопка для открытия боковой панели (справа) -->
     <button id="sidebar-toggle" class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
 
