@@ -206,9 +206,12 @@
                 <button class="primary-btn" onclick="openAddModal()" style="max-width: 200px;">+ Добавить</button>
             </div>
 
-            <!-- Поиск и Фильтр -->
+            <!-- ПОИСК И ФИЛЬТР -->
             <div class="alliance-controls">
-                <input type="text" id="alliance-search" placeholder="Поиск по нику..." oninput="filterAlliance()">
+                <div style="position: relative; flex-grow: 1; min-width: 150px;">
+                    <input type="text" id="alliance-search" placeholder="Поиск по имени..." oninput="filterAlliance()" style="width: 100%; padding-right: 30px;">
+                    <span onclick="clearAllianceSearch()" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--color-4); font-size: 1rem;">✕</span>
+                </div>
                 
                 <select id="alliance-filter-position" onchange="filterAlliance()">
                     <option value="all">Все позиции</option>
@@ -224,6 +227,7 @@
                     Найдено: 0
                 </div>
             </div>
+            <!-- ---------------------------------- -->
 
             <div id="alliance-list" class="alliance-grid">
                 <!-- Сюда скрипт будет вставлять карточки -->
