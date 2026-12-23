@@ -232,7 +232,7 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 72, 1
     white-space: nowrap;
     flex-shrink: 0;
     color: var(--color-4);
-    margin: 0 0 4px 0;
+    margin: 0;
     line-height: 1.2;
 }
 
