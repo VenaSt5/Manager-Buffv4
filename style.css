@@ -227,18 +227,13 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 72, 1
 .player-info-group h3 { font-size: 0.95rem; color: var(--color-5); margin: 0; font-weight: 700; }
 .player-info-group p { font-size: 0.7rem; color: var(--color-4); margin: 0; }
 
-.player-dates {
+.player-date-inline {
     font-size: 0.7rem;
+    white-space: nowrap;
+    flex-shrink: 0;
     color: var(--color-4);
     margin: 0 0 4px 0;
     line-height: 1.2;
-}
-
-.player-date-inline {
-    color: #9ca3af;
-    font-size: 0.75rem;
-    white-space: nowrap;
-    flex-shrink: 0;
 }
 
 .progress-text {
