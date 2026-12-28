@@ -5,6 +5,7 @@ let playersList = [];
 let currentFilter = "Все";
 let editingRowId = null;
 let notifiedPlayers = {}; // Храним, кому уже показали уведомление
+let lastSnapshot = null; // снимок очереди до последнего действия (для отмены)
 
 window.addEventListener('beforeunload', () => {
     localStorage.setItem('scrollPosition', window.scrollY);
@@ -555,6 +556,7 @@ async function applyBuff(rowId, percent, delta) {
     const card = document.querySelector(`.player-card[data-id="${rowId}"]`);
     const btns = card ? card.querySelectorAll('.buff-btn-group button') : [];
     btns.forEach(b => b.disabled = true);
+    await saveSnapshot(); // <-- ДО удаления
 
     try {
         const docRef = db.collection('queue').doc(rowId);
@@ -734,6 +736,8 @@ window.saveEdit = async function(rowId) {
         return;
     }
 
+    await saveSnapshot(); // <-- ДО удаления
+
     try {
         const docRef = db.collection('queue').doc(rowId);
         const doc = await docRef.get();
@@ -856,6 +860,7 @@ function showToast(message) {
 }
 
 async function deleteRow(rowId, playerName) {
+    await saveSnapshot(); // <-- ДО удаления
     await db.collection('queue').doc(rowId).delete();
     await logHistory(`Удален(а) ${playerName}`);
 
@@ -2029,6 +2034,7 @@ window.deleteSelected = async function() {
 
 window.confirmDeleteSelected = async function() {
     closeConfirmDeleteSelected();
+    await saveSnapshot(); // <-- ДО удаления
 
     const idsToDelete = Array.from(selectedIds);
 
@@ -2080,6 +2086,7 @@ window.confirmDeleteSelected = async function() {
 
 window.buffSelected = async function(percent) {
     if (selectedIds.size === 0) { alert("Выберите игроков!"); return; }
+    await saveSnapshot(); // <-- ДО удаления
     for (let id of selectedIds) {
         await applyBuff(id, percent, 1);
     }
@@ -2140,6 +2147,50 @@ window.openConfirmDeleteSelected = function() {
 window.closeConfirmDeleteSelected = function() {
     document.getElementById('confirm-delete-selected-modal').classList.remove('active');
 };
+
+async function saveSnapshot() {
+    try {
+        const snapshot = await db.collection('queue').get();
+        lastSnapshot = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const btn = document.getElementById('btn-undo');
+        if (btn) btn.style.display = '';
+    } catch (e) {
+        console.error("Ошибка сохранения снимка:", e);
+    }
+}
+
+window.undoLastAction = async function() {
+    if (!lastSnapshot || lastSnapshot.length === 0) {
+        showToast("Нечего отменять");
+        return;
+    }
+
+    try {
+        const current = await db.collection('queue').get();
+        const batch = db.batch();
+
+        current.docs.forEach(doc => batch.delete(doc.ref));
+
+        lastSnapshot.forEach(item => {
+            const { id, ...data } = item;
+            batch.set(db.collection('queue').doc(id), data);
+        });
+
+        await batch.commit();
+
+        lastSnapshot = null;
+        const btn = document.getElementById('btn-undo');
+        if (btn) btn.style.display = 'none';
+
+        await loadQueue();
+        await loadHistory();
+        showToast("Действие отменено");
+    } catch (e) {
+        console.error("Ошибка отмены:", e);
+        alert("Не удалось отменить: " + e.message);
+    }
+};
+
 
 init();
 
