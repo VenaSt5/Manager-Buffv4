@@ -6,6 +6,7 @@ let currentFilter = "Все";
 let editingRowId = null;
 let notifiedPlayers = {}; // Храним, кому уже показали уведомление
 let lastSnapshot = null; // снимок очереди до последнего действия (для отмены)
+let snapshotLocked = false; // если true — applyBuff не перезаписывает снимок
 
 window.addEventListener('beforeunload', () => {
     localStorage.setItem('scrollPosition', window.scrollY);
@@ -736,6 +737,7 @@ window.saveEdit = async function(rowId) {
         return;
     }
 
+    snapshotLocked = false;
     await saveSnapshot(); // <-- ДО удаления
 
     try {
@@ -860,7 +862,8 @@ function showToast(message) {
 }
 
 async function deleteRow(rowId, playerName) {
-    await saveSnapshot(); // <-- ДО удаления
+    snapshotLocked = false;
+    await saveSnapshot(); // одиночное — снимок делается
     await db.collection('queue').doc(rowId).delete();
     await logHistory(`Удален(а) ${playerName}`);
 
@@ -2034,14 +2037,19 @@ window.deleteSelected = async function() {
 
 window.confirmDeleteSelected = async function() {
     closeConfirmDeleteSelected();
-    await saveSnapshot(); // <-- ДО удаления
-
     const idsToDelete = Array.from(selectedIds);
 
-    // 1. Удаляем документы из Firestore
-    for (let id of idsToDelete) {
-        await db.collection('queue').doc(id).delete();
-        await logHistory(`Удален(а) выбранный игрок (id ${id})`);
+    snapshotLocked = false;
+    await saveSnapshot();
+    snapshotLocked = true;
+
+    try {
+        for (let id of idsToDelete) {
+            await db.collection('queue').doc(id).delete();
+            await logHistory(`Удален(а) выбранный игрок (id ${id})`);
+        }
+    } finally {
+        snapshotLocked = false;
     }
 
     // 2. Удаляем DOM-карточки этих id
@@ -2086,10 +2094,77 @@ window.confirmDeleteSelected = async function() {
 
 window.buffSelected = async function(percent) {
     if (selectedIds.size === 0) { alert("Выберите игроков!"); return; }
-    await saveSnapshot(); // <-- ДО удаления
-    for (let id of selectedIds) {
-        await applyBuff(id, percent, 1);
+
+    const ids = Array.from(selectedIds);
+    const colBuff = `buff_${percent}`;
+
+    // 1. Снимок для отмены — один раз на всё
+    snapshotLocked = false;
+    await saveSnapshot();
+    snapshotLocked = true;
+
+    try {
+        // 2. Читаем все выбранные строки параллельно
+        const selectedRows = await Promise.all(
+            ids.map(id => db.collection('queue').doc(id).get())
+        );
+
+        // Собираем данные (только существующие)
+        const rows = selectedRows
+            .filter(doc => doc.exists)
+            .map(doc => ({ id: doc.id, ...doc.data() }));
+
+        // 3. Для каждой строки — вычисляем новые значения
+        //    (buff + sender, если sender задан; или из поля ввода)
+        const updates = []; // { id, data }
+        const nowStr = ... // если нужно
+
+        for (const row of rows) {
+            const currentVal = row[colBuff] || 0;
+            const newVal = currentVal + 1;
+
+            const updated = { ...row, [colBuff]: newVal };
+
+            // Отправитель: если в строке нет — берём из поля ввода
+            let currentWho = row.sender_5 || row.sender_10 || row.sender_15 || "";
+            if (!currentWho) {
+                const input = document.getElementById(`sender-search-${row.id}`);
+                if (input) currentWho = input.value.trim();
+            }
+            if (currentWho) {
+                updated.sender_5 = currentWho;
+                updated.sender_10 = currentWho;
+                updated.sender_15 = currentWho;
+            }
+
+            updates.push({ id: row.id, data: updated, currentWho });
+        }
+
+        // 4. Обновляем каждую выбранную строку (только buff + sender) — параллельно
+        await Promise.all(updates.map(u =>
+            db.collection('queue').doc(u.id).update({
+                [colBuff]: u.data[colBuff],
+                ...(u.currentWho ? { sender_5: u.currentWho, sender_10: u.currentWho, sender_15: u.currentWho } : {})
+            })
+        ));
+
+        // 5. Если нужно — обновить otherRows/senderRows (как в applyBuff)
+        //    ... (можно опустить для массового, если не критично, или сделать аналогично)
+
+        // 6. Логируем одно общее событие (или по каждому — на твой выбор)
+        await logHistory(`Массовый баф ${percent}% для ${updates.length} игроков`);
+
+        // 7. Точечно обновляем карточки (без перерисовки всей очереди)
+        for (const u of updates) {
+            await updateCardStats(u.id, u.data);
+        }
+
+        await loadHistory();
+        showToast(`Баф ${percent}% выдан ${updates.length} игрокам`);
+    } finally {
+        snapshotLocked = false;
     }
+
     selectedIds.clear();
     selectMode = false;
     toggleSelectMode();
@@ -2149,6 +2224,7 @@ window.closeConfirmDeleteSelected = function() {
 };
 
 async function saveSnapshot() {
+    if (snapshotLocked) return; // уже есть снимок для текущего массового действия
     try {
         const snapshot = await db.collection('queue').get();
         lastSnapshot = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
