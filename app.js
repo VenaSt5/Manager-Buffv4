@@ -2117,7 +2117,7 @@ window.buffSelected = async function(percent) {
         // 3. Для каждой строки — вычисляем новые значения
         //    (buff + sender, если sender задан; или из поля ввода)
         const updates = []; // { id, data }
-        const nowStr = ... // если нужно
+        // const nowStr = ... // если нужно
 
         for (const row of rows) {
             const currentVal = row[colBuff] || 0;
