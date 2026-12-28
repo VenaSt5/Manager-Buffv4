@@ -1438,8 +1438,8 @@ body.dark-mode .sidebar-toggle {
     font-family: inherit;
     transition: 0.2s;
     white-space: nowrap;
-    min-width: 44px;
-    height: 40px;
+    min-width: 40px;
+    height: 38px;
     text-align: center;
     line-height: 1;
     display: inline-flex;
@@ -1470,8 +1470,8 @@ body.dark-mode .tool-btn.danger {
         top: 10px;
     }
     .tool-btn {
-        min-width: 40px;
-        height: 38px;
+        min-width: 38px;
+        height: 36px;
         font-size: 1.1rem;
         padding: 6px 8px;
     }
