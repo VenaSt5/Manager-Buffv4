@@ -446,11 +446,14 @@ function createBuffGroup(percent, count, rowId) {
 }
 
 // Применение бафа (Firebase версия)
-async function updateCardStats(rowId) {
+async function updateCardStats(rowId, rowData = null) {
     try {
-        const doc = await db.collection('queue').doc(rowId).get();
-        if (!doc.exists) return;
-        const row = doc.data();
+        let row = rowData;
+        if (!row) {
+            const doc = await db.collection('queue').doc(rowId).get();
+            if (!doc.exists) return;
+            row = doc.data();
+        }
 
         const card = document.querySelector(`.player-card[data-id="${rowId}"]`);
         if (!card) return;
@@ -553,25 +556,29 @@ async function applyBuff(rowId, percent, delta) {
         }
 
         await docRef.update({ [colBuff]: currentVal + delta });
+        const updatedRow = { ...row, [colBuff]: currentVal + delta };
+        if (currentWho && delta > 0) {
+            updatedRow.sender_5 = currentWho;
+            updatedRow.sender_10 = currentWho;
+            updatedRow.sender_15 = currentWho;
+        }
 
-        let otherRows = [];
-        const otherSnapshot = await db.collection('queue')
-            .where('player_name', '==', row.player_name)
-            .where('type', '==', row.type)
-            .get();
-        
-        const otherUpdates = [];
+        let otherRows = []; // теперь массив объектов { id, data }
         otherSnapshot.forEach(oDoc => {
             if (oDoc.id !== rowId) {
-                const oVal = oDoc.data()[colBuff] || 0;
+                const oData = oDoc.data();
+                const oVal = oData[colBuff] || 0;
                 if (delta < 0 && oVal <= 0) return;
-                otherRows.push(oDoc.id);
+
+                const updatedOData = { ...oData, [colBuff]: oVal + delta };
+
+                otherRows.push({ id: oDoc.id, data: updatedOData });
                 otherUpdates.push(oDoc.ref.update({ [colBuff]: oVal + delta }));
             }
         });
         await Promise.all(otherUpdates);
 
-        let senderRows = [];
+        let senderRows = []; // массив { id, data }
         if (currentWho && currentWho !== row.player_name) {
             const senderSnapshot = await db.collection('queue')
                 .where('player_name', '==', currentWho)
@@ -580,9 +587,13 @@ async function applyBuff(rowId, percent, delta) {
 
             const senderUpdates = [];
             senderSnapshot.forEach(sDoc => {
-                const sVal = sDoc.data()[colBuff] || 0;
+                const sData = sDoc.data();
+                const sVal = sData[colBuff] || 0;
                 if (delta < 0 && sVal <= 0) return;
-                senderRows.push(sDoc.id);
+
+                const updatedSData = { ...sData, [colBuff]: sVal + delta };
+
+                senderRows.push({ id: sDoc.id, data: updatedSData });
                 senderUpdates.push(sDoc.ref.update({ [colBuff]: sVal + delta }));
             });
             await Promise.all(senderUpdates);
@@ -598,9 +609,9 @@ async function applyBuff(rowId, percent, delta) {
         }
 
         await logHistory(logMsg);
-        await updateCardStats(rowId);
-        for (let id of otherRows) await updateCardStats(id);
-        for (let id of senderRows) await updateCardStats(id);
+        await updateCardStats(rowId, updatedRow);
+        for (const o of otherRows) await updateCardStats(o.id, o.data);
+        for (const s of senderRows) await updateCardStats(s.id, s.data);
         await loadHistory();
     } catch (error) {
         console.error("Ошибка при применении бафа:", error);
@@ -625,12 +636,35 @@ async function clearSender(rowId) {
 
 window.startEdit = function(rowId) {
     editingRowId = rowId;
-    loadQueue();
+    const oldCard = document.querySelector(`.player-card[data-id="${rowId}"]`);
+    if (!oldCard) return;
+    // взять данные из базы (или из dataset, если сохраняли)
+    db.collection('queue').doc(rowId).get().then(doc => {
+        if (!doc.exists) return;
+        const row = { id: rowId, ...doc.data() };
+        const numEl = oldCard.querySelector('.queue-number');
+        const num = numEl ? parseInt(numEl.textContent) : 0;
+        const newCard = createCard(row, num); // createCard сам отрисует форму, т.к. editingRowId === row.id
+        oldCard.replaceWith(newCard);
+        initDragAndDrop();
+    });
 };
 
 window.cancelEdit = function() {
+    const rowId = editingRowId;
     editingRowId = null;
-    loadQueue();
+    if (!rowId) return;
+    const oldCard = document.querySelector(`.player-card[data-id="${rowId}"]`);
+    if (!oldCard) return;
+    db.collection('queue').doc(rowId).get().then(doc => {
+        if (!doc.exists) return;
+        const row = { id: rowId, ...doc.data() };
+        const numEl = oldCard.querySelector('.queue-number');
+        const num = numEl ? parseInt(numEl.textContent) : 0;
+        const newCard = createCard(row, num);
+        oldCard.replaceWith(newCard);
+        initDragAndDrop();
+    });
 };
 
 window.saveEdit = async function(rowId) {
@@ -647,7 +681,8 @@ window.saveEdit = async function(rowId) {
     try {
         const docRef = db.collection('queue').doc(rowId);
         const doc = await docRef.get();
-        const oldName = doc.exists ? doc.data().player_name : "Неизвестно";
+        if (!doc.exists) return;
+        const oldName = doc.data().player_name;
 
         await docRef.update({
             player_name: newName,
@@ -657,11 +692,23 @@ window.saveEdit = async function(rowId) {
         });
 
         editingRowId = null;
+
+        // Обновляем только одну карточку
+        const oldCard = document.querySelector(`.player-card[data-id="${rowId}"]`);
+        if (oldCard) {
+            const updatedDoc = await docRef.get();
+            const updatedRow = { id: rowId, ...updatedDoc.data() };
+            // номер карточки берём из data-num или из .queue-number
+            const numEl = oldCard.querySelector('.queue-number');
+            const num = numEl ? parseInt(numEl.textContent) : 0;
+            const newCard = createCard(updatedRow, num);
+            oldCard.replaceWith(newCard);
+            initDragAndDrop(); // перевесить обработчики на новую карточку
+        }
+
         let logMsg = `Изменен(а) ${oldName}`;
         if (oldName !== newName) logMsg += ` -> ${newName}`;
         await logHistory(logMsg);
-        await loadQueue();
-        // await updateCardStats(rowId);
         await loadHistory();
     } catch (error) {
         alert("Ошибка при сохранении: " + error.message);
@@ -747,7 +794,22 @@ function showToast(message) {
 async function deleteRow(rowId, playerName) {
     await db.collection('queue').doc(rowId).delete();
     await logHistory(`Удален(а) ${playerName}`);
-    await refreshUI();
+
+    const card = document.querySelector(`.player-card[data-id="${rowId}"]`);
+    if (card) card.remove();
+
+    // Пересчитать номера у оставшихся карточек
+    const lists = document.querySelectorAll('.queue-list');
+    lists.forEach(list => {
+        let n = 0;
+        list.querySelectorAll('.player-card').forEach(c => {
+            n++;
+            const numEl = c.querySelector('.queue-number');
+            if (numEl) numEl.textContent = n;
+        });
+    });
+
+    await loadHistory();
 }
 
 async function logHistory(event) {
@@ -1746,9 +1808,33 @@ async function updateQueueStats() {
         const snapshot = await db.collection('queue').get();
         const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-        for (let row of data) {
-            await updateCardStats(row.id);
-        }
+        data.forEach(row => {
+            const card = document.querySelector(`.player-card[data-id="${row.id}"]`);
+            if (!card) return;
+
+            const startDate = new Date(`${row.start_date}T${row.start_time || '00:00:00'}`);
+            const today = new Date();
+            let diffMs = Math.max(0, today - startDate);
+            let passedDays = diffMs / (1000 * 60 * 60 * 24);
+
+            const b5 = row.buff_5 || 0, b10 = row.buff_10 || 0, b15 = row.buff_15 || 0;
+            let rem = Math.max(0, row.total_days - passedDays);
+            rem = rem * Math.pow(0.95, b5) * Math.pow(0.90, b10) * Math.pow(0.85, b15);
+            rem = Math.round(rem * 100) / 100;
+
+            const remTextEl = card.querySelector(`#rem-text-${row.id}`);
+            const progressEl = card.querySelector(`#progress-${row.id}`);
+            const statusEl = card.querySelector(`#status-${row.id}`);
+            if (remTextEl) remTextEl.textContent = `${rem}/${row.total_days} дн.`;
+            if (progressEl) progressEl.value = Math.max(0, Math.min(100, (rem / row.total_days) * 100));
+            if (statusEl) {
+                let statusText = "В работе", statusClass = "status-Вработе";
+                if (rem < 10.99) { statusText = "Закончено"; statusClass = "status-Закончено"; }
+                else if (b5 > 0 || b10 > 0 || b15 > 0) { statusText = "Ускорено"; statusClass = "status-Ускорено"; }
+                statusEl.textContent = statusText;
+                statusEl.className = `status-badge ${statusClass}`;
+            }
+        });
     } catch (error) {
         console.error("Ошибка updateQueueStats:", error);
     }
