@@ -198,7 +198,7 @@ async function addQueueItem(e) {
         const nextOrder = maxOrder + 1;
         
 
-        await db.collection('queue').add({
+        const addResult = await db.collection('queue').add({
             player_name: playerName,
             type: type,
             start_date: start_date,
@@ -208,6 +208,7 @@ async function addQueueItem(e) {
             buff_5: 0, buff_10: 0, buff_15: 0,
             sender_5: null, sender_10: null, sender_15: null
         });
+        const newId = addResult.id;
 
         document.getElementById('add-form').reset();
         document.querySelector('input[name="time-mode"][value="now"]').checked = true;
@@ -216,7 +217,22 @@ async function addQueueItem(e) {
         document.getElementById('selected-player-value').value = "";
         
         await logHistory(`Добавлен(а) ${playerName} (${type}) на ${days} дн.`);
-        await refreshUI();
+
+        // точечно добавить карточку
+        const newRow = { id: newId, player_name: playerName, type, start_date, start_time, total_days: days, sort_order: nextOrder, buff_5: 0, buff_10: 0, buff_15: 0, sender_5: null, sender_10: null, sender_15: null };
+
+        const sectionStroyka = document.getElementById('queue-stroyka');
+        const sectionIssledovanie = document.getElementById('queue-issledovanie');
+        const list = (type === 'Стройка') ? sectionStroyka.querySelector('.queue-list') : sectionIssledovanie.querySelector('.queue-list');
+
+        const empty = list.querySelector('.empty-text');
+        if (empty) empty.remove();
+
+        const num = list.querySelectorAll('.player-card').length + 1;
+        const card = createCard(newRow, num);
+        list.appendChild(card);
+        initDragAndDrop();
+        await loadHistory();
     } catch (error) {
         alert("Ошибка добавления: " + error.message);
     }
@@ -1986,14 +2002,53 @@ window.deleteSelected = async function() {
 
 window.confirmDeleteSelected = async function() {
     closeConfirmDeleteSelected();
-    for (let id of selectedIds) {
+
+    const idsToDelete = Array.from(selectedIds);
+
+    // 1. Удаляем документы из Firestore
+    for (let id of idsToDelete) {
         await db.collection('queue').doc(id).delete();
         await logHistory(`Удален(а) выбранный игрок (id ${id})`);
     }
+
+    // 2. Удаляем DOM-карточки этих id
+    idsToDelete.forEach(id => {
+        const card = document.querySelector(`.player-card[data-id="${id}"]`);
+        if (card) card.remove();
+    });
+
+    // 3. Пересчитываем номера в каждом списке (Стройка / Исследования)
+    const lists = document.querySelectorAll('.queue-list');
+    lists.forEach(list => {
+        let n = 0;
+        list.querySelectorAll('.player-card').forEach(c => {
+            n++;
+            const numEl = c.querySelector('.queue-number');
+            if (numEl) numEl.textContent = n;
+            // обновим data-num, если он используется
+            c.setAttribute('data-num', n);
+        });
+        // Если карточек не осталось — показать заглушку
+        if (n === 0) {
+            // определяем, какой это список (по родителю)
+            const section = list.closest('#queue-stroyka, #queue-issledovanie');
+            const isStroyka = section && section.id === 'queue-stroyka';
+            if (!list.querySelector('.empty-text')) {
+                const p = document.createElement('p');
+                p.className = 'empty-text';
+                p.textContent = isStroyka ? 'Нет активных строек.' : 'Нет активных исследований.';
+                list.appendChild(p);
+            }
+        }
+    });
+
+    // 4. Сбрасываем режим выбора и возвращаем кнопки
     selectedIds.clear();
     selectMode = false;
     toggleSelectMode();
-    await loadQueue();
+
+    // 5. Обновляем историю
+    await loadHistory();
 };
 
 window.buffSelected = async function(percent) {
