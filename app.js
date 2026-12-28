@@ -321,6 +321,7 @@ function createCard(row, num) {
     div.className = 'player-card';
     div.setAttribute('draggable', 'true');
     div.setAttribute('data-id', row.id);
+    div.setAttribute('data-num', num);
 
     if (editingRowId === row.id) {
         const todayStr = new Date().toISOString().split('T')[0];
@@ -645,13 +646,17 @@ window.startEdit = function(rowId) {
     editingRowId = rowId;
     const oldCard = document.querySelector(`.player-card[data-id="${rowId}"]`);
     if (!oldCard) return;
-    // взять данные из базы (или из dataset, если сохраняли)
+
     db.collection('queue').doc(rowId).get().then(doc => {
         if (!doc.exists) return;
         const row = { id: rowId, ...doc.data() };
+
         const numEl = oldCard.querySelector('.queue-number');
-        const num = numEl ? parseInt(numEl.textContent) : 0;
-        const newCard = createCard(row, num); // createCard сам отрисует форму, т.к. editingRowId === row.id
+        const num = parseInt(oldCard.getAttribute('data-num')) || 0;
+
+        const newCard = createCard(row, num);
+        oldCard.replaceWith(newCard); // <-- ДОБАВИТЬ: заменяем карточку на форму
+
         setTimeout(() => {
             const bar = document.querySelector(`.player-card[data-id="${rowId}"] progress[data-target]`);
             if (bar) {
@@ -659,6 +664,7 @@ window.startEdit = function(rowId) {
                 if (target) bar.value = parseFloat(target);
             }
         }, 100);
+
         initDragAndDrop();
     });
 };
@@ -667,14 +673,20 @@ window.cancelEdit = function() {
     const rowId = editingRowId;
     editingRowId = null;
     if (!rowId) return;
+
     const oldCard = document.querySelector(`.player-card[data-id="${rowId}"]`);
     if (!oldCard) return;
+
     db.collection('queue').doc(rowId).get().then(doc => {
         if (!doc.exists) return;
         const row = { id: rowId, ...doc.data() };
+
         const numEl = oldCard.querySelector('.queue-number');
-        const num = numEl ? parseInt(numEl.textContent) : 0;
+        const num = parseInt(oldCard.getAttribute('data-num')) || 0;
+
         const newCard = createCard(row, num);
+        oldCard.replaceWith(newCard); // <-- ДОБАВИТЬ: возвращаем обычную карточку
+
         setTimeout(() => {
             const bar = document.querySelector(`.player-card[data-id="${rowId}"] progress[data-target]`);
             if (bar) {
@@ -682,6 +694,7 @@ window.cancelEdit = function() {
                 if (target) bar.value = parseFloat(target);
             }
         }, 100);
+
         initDragAndDrop();
     });
 };
@@ -719,7 +732,7 @@ window.saveEdit = async function(rowId) {
             const updatedRow = { id: rowId, ...updatedDoc.data() };
             // номер карточки берём из data-num или из .queue-number
             const numEl = oldCard.querySelector('.queue-number');
-            const num = numEl ? parseInt(numEl.textContent) : 0;
+            const num = parseInt(oldCard.getAttribute('data-num')) || 0;
             const newCard = createCard(updatedRow, num);
             oldCard.replaceWith(newCard);
             initDragAndDrop(); // перевесить обработчики на новую карточку
