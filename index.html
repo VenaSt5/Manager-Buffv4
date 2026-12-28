@@ -21,7 +21,7 @@
     <!-- Панель инструментов -->
     <div class="toolbar">
         <button class="tool-btn" onclick="location.reload()" title="Обновить страницу">⟳</button>
-        <button class="tool-btn" onclick="undoLastAction()" title="Отменить последнее действие">↩️</button>
+        <button id="btn-undo" onclick="undoLastAction()" title="Отменить последнее действие" style="display:none;">↩️ Отменить</button>
         <button class="tool-btn" id="btn-select-mode" onclick="toggleSelectMode()" title="Выбрать игроков">☐</button>
         <button class="tool-btn" id="btn-select-all" onclick="toggleSelectAll()" title="Выбрать / снять всех" style="display:none;">☐</button>
         <button class="tool-btn" id="btn-buff-15" onclick="buffSelected('15')" title="+15% выбранным" style="display:none;">15%</button>
