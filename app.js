@@ -563,7 +563,14 @@ async function applyBuff(rowId, percent, delta) {
             updatedRow.sender_15 = currentWho;
         }
 
+
+
         let otherRows = []; // теперь массив объектов { id, data }
+        const otherSnapshot = await db.collection('queue')
+            .where('player_name', '==', row.player_name)
+            .where('type', '==', row.type)
+            .get();
+        const otherUpdates = [];
         otherSnapshot.forEach(oDoc => {
             if (oDoc.id !== rowId) {
                 const oData = oDoc.data();
@@ -645,7 +652,13 @@ window.startEdit = function(rowId) {
         const numEl = oldCard.querySelector('.queue-number');
         const num = numEl ? parseInt(numEl.textContent) : 0;
         const newCard = createCard(row, num); // createCard сам отрисует форму, т.к. editingRowId === row.id
-        oldCard.replaceWith(newCard);
+        setTimeout(() => {
+            const bar = document.querySelector(`.player-card[data-id="${rowId}"] progress[data-target]`);
+            if (bar) {
+                const target = bar.getAttribute('data-target');
+                if (target) bar.value = parseFloat(target);
+            }
+        }, 100);
         initDragAndDrop();
     });
 };
@@ -662,7 +675,13 @@ window.cancelEdit = function() {
         const numEl = oldCard.querySelector('.queue-number');
         const num = numEl ? parseInt(numEl.textContent) : 0;
         const newCard = createCard(row, num);
-        oldCard.replaceWith(newCard);
+        setTimeout(() => {
+            const bar = document.querySelector(`.player-card[data-id="${rowId}"] progress[data-target]`);
+            if (bar) {
+                const target = bar.getAttribute('data-target');
+                if (target) bar.value = parseFloat(target);
+            }
+        }, 100);
         initDragAndDrop();
     });
 };
@@ -705,6 +724,14 @@ window.saveEdit = async function(rowId) {
             oldCard.replaceWith(newCard);
             initDragAndDrop(); // перевесить обработчики на новую карточку
         }
+
+        setTimeout(() => {
+            const bar = document.querySelector(`.player-card[data-id="${rowId}"] progress[data-target]`);
+            if (bar) {
+                const target = bar.getAttribute('data-target');
+                if (target) bar.value = parseFloat(target);
+            }
+        }, 100);
 
         let logMsg = `Изменен(а) ${oldName}`;
         if (oldName !== newName) logMsg += ` -> ${newName}`;
