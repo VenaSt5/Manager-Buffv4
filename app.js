@@ -1965,7 +1965,26 @@ window.toggleSelectMode = function() {
     document.getElementById('btn-delete-selected').style.display = selectMode ? '' : 'none';
     document.getElementById('btn-cancel-select').style.display = selectMode ? '' : 'none';
 
-    loadQueue();
+    // Точечно добавить/убрать чекбоксы в существующих карточках
+    document.querySelectorAll('.player-card').forEach(card => {
+        const h3 = card.querySelector('h3');
+        if (!h3) return;
+        const existing = h3.querySelector('.card-checkbox');
+        const id = card.getAttribute('data-id');
+
+        if (selectMode && !existing) {
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'card-checkbox';
+            cb.checked = selectedIds.has(id);
+            cb.onchange = (e) => toggleSelect(id, e.target.checked);
+            h3.prepend(cb);
+        } else if (!selectMode && existing) {
+            existing.remove();
+        }
+    });
+
+    updateSelectAllIcon();
 };
 
 window.toggleSelectAll = function() {
