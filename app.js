@@ -232,6 +232,14 @@ async function addQueueItem(e) {
         const card = createCard(newRow, num);
         list.appendChild(card);
         initDragAndDrop();
+        // после list.appendChild(card) и initDragAndDrop()
+        setTimeout(() => {
+            const bar = document.querySelector(`.player-card[data-id="${newRow.id}"] progress[data-target]`);
+            if (bar) {
+                const target = bar.getAttribute('data-target');
+                if (target) bar.value = parseFloat(target);
+            }
+        }, 100);
         await loadHistory();
     } catch (error) {
         alert("Ошибка добавления: " + error.message);
