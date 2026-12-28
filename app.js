@@ -309,7 +309,7 @@ async function loadQueue() {
 
         const qs = document.getElementById('queue-search');
         if (qs && qs.value) filterQueueByNick(qs.value);
-        
+
     } catch (error) {
         console.error("Ошибка загрузки очереди:", error);
     }
@@ -602,11 +602,10 @@ async function applyBuff(rowId, percent, delta) {
         for (let id of otherRows) await updateCardStats(id);
         for (let id of senderRows) await updateCardStats(id);
         await loadHistory();
+    } catch (error) {
+        console.error("Ошибка при применении бафа:", error);
     } finally {
         btns.forEach(b => b.disabled = false);
-    }
-    catch (error) {
-        console.error("Ошибка при применении бафа:", error);
     }
 }
 
