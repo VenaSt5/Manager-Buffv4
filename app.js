@@ -39,6 +39,12 @@ async function init() {
     await refreshUI();
     
     document.getElementById('add-form').addEventListener('submit', addQueueItem);
+
+    const savedSearch = localStorage.getItem('queueSearch') || '';
+    const qs = document.getElementById('queue-search');
+    if (qs && savedSearch) {
+        qs.value = savedSearch;
+    }
     
     const searchInput = document.getElementById('player-search');
     const dropdown = document.getElementById('player-dropdown');
@@ -300,9 +306,14 @@ async function loadQueue() {
         }, 100);
         
         initDragAndDrop();
+
+        const qs = document.getElementById('queue-search');
+        if (qs && qs.value) filterQueueByNick(qs.value);
+        
     } catch (error) {
         console.error("Ошибка загрузки очереди:", error);
     }
+
 }
 
 function createCard(row, num) {
@@ -512,6 +523,11 @@ async function updateCardStats(rowId) {
 
 // Применение бафа (Firebase версия)
 async function applyBuff(rowId, percent, delta) {
+
+    const card = document.querySelector(`.player-card[data-id="${rowId}"]`);
+    const btns = card ? card.querySelectorAll('.buff-btn-group button') : [];
+    btns.forEach(b => b.disabled = true);
+
     try {
         const docRef = db.collection('queue').doc(rowId);
         const doc = await docRef.get();
@@ -586,7 +602,10 @@ async function applyBuff(rowId, percent, delta) {
         for (let id of otherRows) await updateCardStats(id);
         for (let id of senderRows) await updateCardStats(id);
         await loadHistory();
-    } catch (error) {
+    } finally {
+        btns.forEach(b => b.disabled = false);
+    }
+    catch (error) {
         console.error("Ошибка при применении бафа:", error);
     }
 }
@@ -1441,6 +1460,17 @@ window.filterAlliance = function() {
     if (countEl) countEl.textContent = `Найдено: ${visibleCount}`;
 };
 
+window.filterQueueByNick = function(val) {
+    const search = (val || '').toLowerCase().trim();
+    localStorage.setItem('queueSearch', search);
+
+    document.querySelectorAll('.player-card').forEach(card => {
+        const nameEl = card.querySelector('h3');
+        const name = nameEl ? nameEl.textContent.toLowerCase() : '';
+        card.style.display = (!search || name.includes(search)) ? '' : 'none';
+    });
+};
+
 window.toggleTheme = function() {
     document.body.classList.toggle('dark-mode');
     const isDark = document.body.classList.contains('dark-mode');
@@ -1920,4 +1950,10 @@ setInterval(() => {
     if (editingRowId === null) {
         updateQueueStats();
     }
+}, 30000);
+
+// Автообновление очереди (чтобы видеть изменения с других устройств)
+setInterval(() => {
+    if (document.hidden || editingRowId !== null) return;
+    loadQueue();
 }, 30000);
