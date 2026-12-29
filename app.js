@@ -2038,27 +2038,45 @@ window.deleteSelected = async function() {
 window.confirmDeleteSelected = async function() {
     closeConfirmDeleteSelected();
     const idsToDelete = Array.from(selectedIds);
+    if (idsToDelete.length === 0) return;
 
+    // 1. Снимок для отмены — один раз на всё
     snapshotLocked = false;
     await saveSnapshot();
     snapshotLocked = true;
 
+    // 2. Собираем имена ДО удаления (из DOM-карточек)
+    const names = {};
+    idsToDelete.forEach(id => {
+        const card = document.querySelector(`.player-card[data-id="${id}"]`);
+        if (!card) return;
+        const h3 = card.querySelector('h3');
+        if (!h3) return;
+        const clone = h3.cloneNode(true);
+        const cb = clone.querySelector('.card-checkbox');
+        if (cb) cb.remove();
+        const num = clone.querySelector('.queue-number');
+        if (num) num.remove();
+        names[id] = clone.textContent.trim() || 'Без имени';
+    });
+
     try {
+        // 3. Удаляем документы и пишем в историю имя
         for (let id of idsToDelete) {
             await db.collection('queue').doc(id).delete();
-            await logHistory(`Удален(а) выбранный игрок (id ${id})`);
+            await logHistory(`Удален(а) ${names[id] || 'выбранный игрок'}`);
         }
     } finally {
         snapshotLocked = false;
     }
 
-    // 2. Удаляем DOM-карточки этих id
+    // 4. Удаляем DOM-карточки этих id
     idsToDelete.forEach(id => {
         const card = document.querySelector(`.player-card[data-id="${id}"]`);
         if (card) card.remove();
     });
 
-    // 3. Пересчитываем номера в каждом списке (Стройка / Исследования)
+    // 5. Пересчитываем номера в каждом списке (Стройка / Исследования)
     const lists = document.querySelectorAll('.queue-list');
     lists.forEach(list => {
         let n = 0;
@@ -2066,12 +2084,10 @@ window.confirmDeleteSelected = async function() {
             n++;
             const numEl = c.querySelector('.queue-number');
             if (numEl) numEl.textContent = n;
-            // обновим data-num, если он используется
             c.setAttribute('data-num', n);
         });
         // Если карточек не осталось — показать заглушку
         if (n === 0) {
-            // определяем, какой это список (по родителю)
             const section = list.closest('#queue-stroyka, #queue-issledovanie');
             const isStroyka = section && section.id === 'queue-stroyka';
             if (!list.querySelector('.empty-text')) {
@@ -2083,12 +2099,12 @@ window.confirmDeleteSelected = async function() {
         }
     });
 
-    // 4. Сбрасываем режим выбора и возвращаем кнопки
+    // 6. Сбрасываем режим выбора и возвращаем кнопки
     selectedIds.clear();
     selectMode = false;
     toggleSelectMode();
 
-    // 5. Обновляем историю
+    // 7. Обновляем историю
     await loadHistory();
 };
 
@@ -2152,7 +2168,8 @@ window.buffSelected = async function(percent) {
         //    ... (можно опустить для массового, если не критично, или сделать аналогично)
 
         // 6. Логируем одно общее событие (или по каждому — на твой выбор)
-        await logHistory(`Массовый баф ${percent}% для ${updates.length} игроков`);
+        const namesList = updates.map(u => u.data.player_name).join(', ');
+        await logHistory(`Массовый баф ${percent}% для ${updates.length} игроков: ${namesList}`);
 
         // 7. Точечно обновляем карточки (без перерисовки всей очереди)
         for (const u of updates) {
@@ -2165,9 +2182,9 @@ window.buffSelected = async function(percent) {
         snapshotLocked = false;
     }
 
-    selectedIds.clear();
-    selectMode = false;
-    toggleSelectMode();
+    // selectedIds.clear();
+    // selectMode = false;
+    // toggleSelectMode();
 };
 
 window.toggleSelect = function(rowId, checked) {
