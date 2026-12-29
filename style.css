@@ -1318,7 +1318,7 @@ body, .card, .player-card, .top-widgets, .tab-content, .modal-content {
 /* Кнопка-значок справа */
 .sidebar-toggle {
     position: fixed;
-    top: 50%;
+    top: 20%;
     right: 0;
     transform: translateY(-50%);
     z-index: 10001;
