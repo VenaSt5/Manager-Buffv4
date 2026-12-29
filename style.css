@@ -1491,3 +1491,63 @@ body.dark-mode .tool-btn.danger {
     accent-color: var(--accent);
 }
 
+/* Обёртка: по умолчанию (ПК) — компактная */
+.queue-search-wrap {
+    position: relative;
+    display: inline-block;
+    width: 260px;              /* компактно на ПК */
+    margin: 0 0 14px 0;        /* отступ снизу, чтобы не наезжало на «Стройка» */
+}
+
+/* Само поле: рамка и скругление как у кнопок фильтра/списка */
+.queue-search-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 30px 7px 12px; /* справа больше — под крестик */
+    border: 1px solid #f3c6d8;  /* розовая рамка (подстрой под свой цвет) */
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    color: inherit;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+}
+.queue-search-input:focus {
+    border-color: #ec8fb4;      /* чуть ярче при фокусе */
+    box-shadow: 0 0 0 2px rgba(236,143,180,.2);
+}
+
+/* Крестик справа внутри */
+.queue-search-clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    cursor: pointer;
+    color: var(--color-4, #9ca3af);
+    font-size: 1rem;
+    line-height: 1;
+    user-select: none;
+}
+.queue-search-clear:hover { color: #ec8fb4; }
+
+/* Тёмная тема — если используется */
+body.dark-mode .queue-search-input {
+    background: #2a2230;
+    border-color: #5a3d50;
+    color: #f3e9ef;
+}
+
+/* Мобильные: на всю ширину, как панель фильтра, и друг под другом */
+@media (max-width: 700px) {
+    .queue-search-wrap {
+        display: block;
+        width: 100%;
+        margin: 10px 0 14px 0;
+    }
+    .queue-search-input {
+        width: 100%;
+        padding: 10px 34px 10px 14px;
+        font-size: 1rem;
+    }
+}
