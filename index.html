@@ -124,9 +124,13 @@
                 </div>
             </div>
 
-            <input type="text" id="queue-search" placeholder="Поиск по нику..." 
+            <div style="position: relative; display: inline-block; width: 100%; max-width: 300px;">
+                <input type="text" id="queue-search" placeholder="Поиск по нику..." 
                     oninput="filterQueueByNick(this.value)" 
-                    style="padding: 6px 10px; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 10px;">
+                    style="padding: 6px 28px 6px 10px; border: 1px solid #ccc; border-radius: 6px; width: 100%; box-sizing: border-box;">
+                <span onclick="clearQueueSearch()" 
+                    style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); cursor: pointer; color: var(--color-4); font-size: 1rem;">✕</span>
+            </div>
 
             <!-- Очередь -->
             <div id="queue-container">

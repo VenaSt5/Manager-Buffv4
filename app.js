@@ -2284,6 +2284,15 @@ window.undoLastAction = async function() {
     }
 };
 
+window.clearQueueSearch = function() {
+    const input = document.getElementById('queue-search');
+    if (input) {
+        input.value = '';
+        localStorage.setItem('queueSearch', '');
+        filterQueueByNick('');
+    }
+};
+
 
 init();
 
